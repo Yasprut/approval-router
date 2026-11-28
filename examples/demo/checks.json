@@ -1,0 +1,7 @@
+{
+  "checks": [
+    {"id":"it-modify","request":{"requester_id":"requester","resource_id":"pg143","access_type_id":"modify"},"expect":"ready"},
+    {"id":"finance-export","request":{"requester_id":"requester","resource_id":"payments","access_type_id":"export"},"expect":"ready"},
+    {"id":"warehouse-operate","request":{"requester_id":"requester","resource_id":"forklift","access_type_id":"operate"},"expect":"ready"}
+  ]
+}

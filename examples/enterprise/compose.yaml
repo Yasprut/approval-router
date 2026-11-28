@@ -1,0 +1,19 @@
+services:
+  router:
+    volumes:
+      - ./examples/enterprise/checks.json:/etc/router/checks.json:ro
+    ports: !override
+      - "127.0.0.1:18082:8081"
+      - "127.0.0.1:15052:50051"
+  enterprise-draft:
+    build:
+      context: .
+      target: demo
+    environment:
+      ADMIN_URL: http://router:8081
+    command: ["draft", "/examples/enterprise/catalog.json", "enterprise-demo-v2"]
+    volumes:
+      - ./examples/enterprise/catalog.json:/examples/enterprise/catalog.json:ro
+    depends_on:
+      router:
+        condition: service_healthy

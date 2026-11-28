@@ -1,0 +1,15 @@
+{
+  "status": "synthetic expectation for atomic catalog and relationship publication",
+  "base_snapshot_id": "catalog-v1",
+  "draft_snapshot_id": "catalog-v2",
+  "remove_assignment_ids": ["a_pg_group"],
+  "set_resource_attributes": [
+    {"resource_id": "pg143", "attribute": "criticality", "value": "medium"}
+  ],
+  "expected_during_draft": {
+    "active_case_id": "it_pg143_modify",
+    "preview_case_id": "it_pg143_modify_draft"
+  },
+  "expected_after_publish": {"active_case_id": "it_pg143_modify_draft"},
+  "expected_after_failed_prepare": {"active_case_id": "it_pg143_modify"}
+}

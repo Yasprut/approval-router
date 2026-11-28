@@ -1,0 +1,289 @@
+{
+  "format_version": 1,
+  "policy_semantics_version": 4,
+  "categories": [
+    {
+      "id": "db",
+      "name": "Базы данных",
+      "access_types": [
+        {
+          "id": "read",
+          "name": "Чтение"
+        }
+      ],
+      "attributes": []
+    },
+    {
+      "id": "other",
+      "name": "Прочие ресурсы",
+      "access_types": [
+        {
+          "id": "read",
+          "name": "Чтение"
+        }
+      ],
+      "attributes": []
+    }
+  ],
+  "resources": [
+    {
+      "id": "root",
+      "name": "ИТ",
+      "category_id": "other",
+      "requestable": false
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "category_id": "db",
+      "parent_id": "root",
+      "requestable": true
+    },
+    {
+      "id": "postgres",
+      "name": "PostgreSQL",
+      "category_id": "db",
+      "parent_id": "root",
+      "requestable": true
+    },
+    {
+      "id": "unowned",
+      "name": "БД без владельца",
+      "category_id": "db",
+      "parent_id": "root",
+      "requestable": true
+    },
+    {
+      "id": "other",
+      "name": "Ресурс без политик",
+      "category_id": "other",
+      "parent_id": "root",
+      "requestable": true
+    }
+  ],
+  "people": [
+    {
+      "id": "requester",
+      "name": "Заявитель"
+    },
+    {
+      "id": "redis-owner",
+      "name": "Владелец Redis"
+    },
+    {
+      "id": "pg-owner",
+      "name": "Владелец PostgreSQL"
+    },
+    {
+      "id": "security",
+      "name": "Специалист ИБ"
+    },
+    {
+      "id": "dba",
+      "name": "Администратор БД"
+    }
+  ],
+  "groups": [],
+  "roles": [
+    {
+      "id": "owner",
+      "name": "Владелец ресурса"
+    },
+    {
+      "id": "security",
+      "name": "Информационная безопасность"
+    },
+    {
+      "id": "dba",
+      "name": "Администратор БД"
+    }
+  ],
+  "memberships": [],
+  "assignments": [
+    {
+      "id": "a-0",
+      "resource_id": "redis",
+      "role_id": "owner",
+      "subject_kind": "person",
+      "subject_id": "redis-owner"
+    },
+    {
+      "id": "a-1",
+      "resource_id": "postgres",
+      "role_id": "owner",
+      "subject_kind": "person",
+      "subject_id": "pg-owner"
+    },
+    {
+      "id": "a-2",
+      "resource_id": "redis",
+      "role_id": "security",
+      "subject_kind": "person",
+      "subject_id": "security"
+    },
+    {
+      "id": "a-3",
+      "resource_id": "postgres",
+      "role_id": "security",
+      "subject_kind": "person",
+      "subject_id": "security"
+    },
+    {
+      "id": "a-4",
+      "resource_id": "postgres",
+      "role_id": "dba",
+      "subject_kind": "person",
+      "subject_id": "dba"
+    }
+  ],
+  "uses": [],
+  "common_stages": [
+    {
+      "id": "common-owner",
+      "name": "Владелец целевого ресурса",
+      "kind": "parallel",
+      "phase": "before_local"
+    },
+    {
+      "id": "common-security",
+      "name": "Общий контроль ИБ",
+      "kind": "parallel",
+      "phase": "after_local"
+    }
+  ],
+  "layouts": [
+    {
+      "id": "redis-local",
+      "name": "Локальная схема Redis",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "redis"
+        }
+      ],
+      "positions": []
+    },
+    {
+      "id": "pg-local",
+      "name": "Локальная схема PostgreSQL",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "postgres"
+        }
+      ],
+      "positions": [
+        {
+          "id": "pg-dba",
+          "name": "Проверка PostgreSQL",
+          "kind": "parallel"
+        }
+      ]
+    },
+    {
+      "id": "unowned-local",
+      "name": "Схема БД без владельца",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "unowned"
+        }
+      ],
+      "positions": []
+    },
+    {
+      "id": "other-local",
+      "name": "Схема без правил",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "other"
+        }
+      ],
+      "positions": []
+    }
+  ],
+  "policies": [
+    {
+      "id": "db-owner",
+      "name": "Общий владелец базы данных",
+      "protected": true,
+      "conditions": [
+        {
+          "kind": "category_eq",
+          "value": "db"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "db-owner-task",
+          "position": "common-owner",
+          "source": "target",
+          "role_id": "owner",
+          "mode": "any_one"
+        }
+      ]
+    },
+    {
+      "id": "db-security",
+      "name": "Общий контроль длительного доступа",
+      "protected": true,
+      "conditions": [
+        {
+          "kind": "category_eq",
+          "value": "db"
+        },
+        {
+          "kind": "duration_gt",
+          "value": 30
+        }
+      ],
+      "tasks": [
+        {
+          "id": "db-security-task",
+          "position": "common-security",
+          "source": "target",
+          "role_id": "security",
+          "mode": "any_one"
+        }
+      ]
+    },
+    {
+      "id": "pg-check",
+      "name": "Частная проверка PostgreSQL",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "postgres"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "pg-check-task",
+          "position": "pg-dba",
+          "source": "target",
+          "role_id": "dba",
+          "mode": "any_one"
+        }
+      ]
+    },
+    {
+      "id": "redis-exception",
+      "name": "Учебное исключение ИБ для Redis",
+      "conditions": [
+        {
+          "kind": "resource_eq",
+          "value": "redis"
+        },
+        {
+          "kind": "purpose_eq",
+          "value": "approved-exception"
+        }
+      ],
+      "exclude_task_ids": [
+        "db-security-task"
+      ],
+      "exception_reason": "Учебный пример явно согласованного исключения для заявки на Redis."
+    }
+  ]
+}

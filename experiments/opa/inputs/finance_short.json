@@ -1,0 +1,1 @@
+{"request":{"resource_id":"payment_registry","access":"export","duration_days":15,"purpose":"audit"},"resource":{"category_id":"dataset","attributes":{"classification":"confidential"}}}

@@ -1,0 +1,55 @@
+# Always use a fresh project name. This file never publishes host ports.
+# Build the harness into LOAD_OUTPUT_DIR before starting the proxy/router.
+services:
+  router:
+    image: ${LOAD_ROUTER_IMAGE:-approvalrouter-load-router:local}
+    ports: !override []
+    cpus: 2
+    mem_limit: 768m
+    environment:
+      OPENFGA_URL: http://load-proxy:8090
+      GOMAXPROCS: "2"
+    volumes:
+      - ${LOAD_CHECKS_FILE:-./examples/enterprise/checks.json}:/etc/router/checks.json:ro
+    depends_on:
+      load-proxy:
+        condition: service_started
+  openfga:
+    cpus: 2
+    mem_limit: 768m
+    environment:
+      GOMAXPROCS: "2"
+  catalog-db:
+    cpus: 1
+    mem_limit: 384m
+  openfga-db:
+    cpus: 1
+    mem_limit: 384m
+  tests:
+    image: ${LOAD_TESTS_IMAGE:-approvalrouter-load-tests:local}
+    volumes:
+      - .:/src:ro
+      - ${LOAD_OUTPUT_DIR:-/tmp/router-load-results}:/out
+  load-proxy:
+    image: alpine:3.23
+    cpus: 1
+    mem_limit: 128m
+    environment:
+      SMOKE_ISOLATED: "1"
+    volumes:
+      - ${LOAD_OUTPUT_DIR:-/tmp/router-load-results}:/out:ro
+    entrypoint: ["/out/router-load", "-mode", "proxy"]
+    depends_on:
+      openfga:
+        condition: service_healthy
+  load:
+    profiles: [load]
+    image: alpine:3.23
+    cpus: 2
+    mem_limit: 256m
+    environment:
+      SMOKE_ISOLATED: "1"
+    volumes:
+      - ./examples:/examples:ro
+      - ${LOAD_OUTPUT_DIR:-/tmp/router-load-results}:/out
+    entrypoint: ["/out/router-load"]

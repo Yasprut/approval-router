@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package approvalrouter.route.v1;
+
+option go_package = "approvalrouter/api/route/v1;routev1";
+
+import "google/protobuf/timestamp.proto";
+
+// MVP contract. Field invariants are checked by validate.go, not by protobuf
+// decoding. IDs are opaque nonempty UTF-8 without surrounding whitespace.
+// See docs/api-contract-draft.md for semantics and error mapping.
+service RouteService {
+  // Calculates one route using a configuration and availability state pinned
+  // once for this call. Does not store the request or execute approvals.
+  // OK carries ready or unresolved. Invalid input: INVALID_ARGUMENT; unknown
+  // user/resource: NOT_FOUND; no active configuration or disabled target/access:
+  // FAILED_PRECONDITION; transient dependency outage: UNAVAILABLE; expired
+  // deadline: DEADLINE_EXCEEDED; admission overload: RESOURCE_EXHAUSTED.
+  // The server also enforces its own calculation deadline. An incomplete
+  // computation is never ready. See docs/mvp-step1.md for integration budgets.
+  // Repeating a call may produce a different plan as published data/time change.
+  rpc CalculateRoute(AccessRequest) returns (RouteCalculation);
+}
+
+// The incoming application data. The service reads resource attributes,
+// available access types, roles and relationships from its pinned catalog.
+message AccessRequest {
+  // Required opaque stable ID of the person who WILL RECEIVE access.
+  // This is neither the submitting employee nor the authenticated RPC caller.
+  string requester_id = 1;
+  // Required target UID. Selecting a parent does not select its descendants.
+  string resource_id = 2;
+  // Required access type ID, allowed by the target category and enabled on it.
+  string access_type_id = 3;
+
+  // Optional. An absent message means its individual fields are absent.
+  RequestDetails details = 4;
+}
+
+message RequestDetails {
+  // Requested finite term in calendar days, starting when access is granted.
+  // If set, must be > 0. Absent means not specified, NEVER unlimited or zero.
+  // The caller must supply the actual term whenever its application defines it.
+  // A value comparison on an absent field does not match. No term is inferred.
+  // This is a policy input; the router does not calculate or enforce expiry.
+  optional uint32 duration_days = 1;
+  // Optional stable purpose code (e.g. "audit"), not free-form justification.
+  // If set, must be nonempty, without leading/trailing whitespace.
+  // Matching is exact and case-sensitive; absent does not match a value test.
+  optional string purpose = 2;
+}
+
+message RouteCalculation {
+  // Exactly one result is REQUIRED on OK. Protobuf itself also permits none;
+  // the service and consumers must validate it. Unknown result => do not execute.
+  oneof result {
+    ReadyRoute ready = 1;
+    UnresolvedRoute unresolved = 2;
+  }
+  // Required for either result. Contains no partial route on unresolved.
+  CalculationContext context = 3;
+}
+
+message CalculationContext {
+  // Required IDs of the immutable inputs actually used, not the current IDs
+  // read again after calculation. These IDs alone do not guarantee replay.
+  string configuration_version_id = 1;
+  string availability_version_id = 2;
+  // Required instant captured once for evaluation, not response completion.
+  google.protobuf.Timestamp evaluated_at = 3;
+  // Required YYYY-MM-DD calendar date actually used for absence evaluation.
+  // MVP uses one evaluation date per calculation. Its conversion from the
+  // instant follows the service's documented business timezone configuration.
+  string availability_date = 4;
+}
+
+message ReadyRoute {
+  // The unreleased draft's version field moved into the common context.
+  reserved 1;
+  reserved "configuration_version_id";
+  // Nonempty, in execution order. A route with no approvals is not supported.
+  repeated ApprovalStage stages = 2;
+}
+
+// UNRESOLVED is a calculation result, not a denial of access. It contains
+// reasons only, never a partial route or already resolved stages.
+message UnresolvedRoute {
+  // Nonempty. May stop after a blocking phase; not an exhaustive catalog audit.
+  repeated UnresolvedReason reasons = 1;
+}
+
+message UnresolvedReason {
+  // Required stable UPPER_SNAKE_CASE code. Initial vocabulary:
+  // NO_MATCHING_POLICY, NO_MATCHING_LAYOUT, AMBIGUOUS_LAYOUT,
+  // REQUIRED_POSITION_MISSING, APPROVER_NOT_ASSIGNED, NO_AVAILABLE_APPROVER,
+  // USING_RESOURCE_ORDER_UNDEFINED.
+  // Clients must tolerate future codes as unresolved, never as success.
+  string code = 1;
+  // Required human-readable explanation. Clients must not parse this text.
+  string message = 2;
+  // Optional diagnostic references; populated only when relevant to the cause.
+  // These identify configuration objects, not executable partial tasks.
+  string resource_id = 3;
+  string role_id = 4;
+  string policy_id = 5;
+  // For example, all remaining conflicting layouts for AMBIGUOUS_LAYOUT.
+  repeated string layout_ids = 6;
+  string position_id = 7;
+}
+
+message ApprovalStage {
+  // Nonempty parallel mandatory tasks. List order does not order tasks.
+  // The next stage starts only after ALL these tasks are positively approved.
+  // A policy may produce several tasks to express compound approval logic:
+  // mandatory B plus ANY_ONE of X/Y are two tasks in this same stage.
+  // A rejection is not positive completion. Rejection/cancellation handling
+  // belongs to the executor and is not inferred from task approval_mode.
+  repeated ApprovalTask tasks = 1;
+}
+
+message ApprovalTask {
+  // Required, unique within this response, including across stages. Not a
+  // persisted approval ID; no stability or uniqueness across calls is promised.
+  string task_id = 1;
+  // Required human-readable title. Not an ID or a machine-readable policy.
+  string name = 2;
+  // Required resource whose responsible people approve. May differ from the
+  // request target for reverse uses. It does not grant access to this resource.
+  string approval_resource_id = 3;
+  // Required known mode over this task's FINAL candidates after replacement.
+  // For ALL with an absent owner and several substitutes, create a separate
+  // ANY_ONE task for that owner's slot; do not turn substitutes into ALL.
+  // UNSPECIFIED or an unknown value makes the plan invalid for execution.
+  ApprovalMode approval_mode = 4;
+  // Nonempty unique user UIDs, with all relationships/replacements resolved.
+  // Order has no priority. Do not choose a candidate while calculating a route.
+  // The same person may occur in other tasks or be the requester; keep them.
+  repeated string candidate_user_ids = 5;
+}
+
+enum ApprovalMode {
+  APPROVAL_MODE_UNSPECIFIED = 0;
+  // One positive approval from the final candidate set satisfies this task.
+  APPROVAL_MODE_ANY_ONE = 1;
+  // Every unique final candidate must positively approve this task.
+  APPROVAL_MODE_ALL = 2;
+}

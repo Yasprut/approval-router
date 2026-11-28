@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {summaryLines} from '../../internal/adminhttp/ui/checks-model.js';
+import {validateScenarioFile} from '../../internal/adminhttp/ui/research-model.js';
+import {expectedTaskLabel} from '../../internal/adminhttp/ui/shared-scenarios.js';
+import {compareScenarioExpectation} from '../../internal/adminhttp/ui/operator-model.js';
+const preview={passed:false,scoped_cases:true,check_summary:{global:{total:28,passed:27,failed:1,changed:2},visible:{total:4,passed:4,failed:0,changed:0},other:{total:24,passed:23,failed:1,changed:2}}};
+const lines=summaryLines(preview);assert(lines.some(s=>s.includes('27/28')));assert(lines.some(s=>s.includes('4/4')));assert(lines.some(s=>s.includes('Публикация заблокирована')));
+const scenario={id:'personal',title:'Redis 31',request:{requester_id:'anna',resource_id:'redis',access_type_id:'read',duration_days:'31',purpose:''},virtual_ids:[],expectation:{state:'ready',reason_code:'',note:'Owner and security required',check_tasks:true,tasks:[{task_id:'owner',resource_id:'redis',stage:1,mode:'any_one',candidate_ids:['anna']},{task_id:'security',resource_id:'redis',stage:2,mode:'any_one',candidate_ids:['mina']}]},source:'v1'};
+const saved=validateScenarioFile({format_version:1,scenarios:[scenario]})[0];assert.deepEqual(saved,scenario);
+const missing={Ready:[{Tasks:[{PolicyTaskID:'owner',ApprovalResourceID:'redis',Mode:'any_one',CandidateUserIDs:['anna']}]}],Reasons:[]};assert.equal(compareScenarioExpectation(saved.expectation,missing).matched,false);
+const readyOnly={state:'ready',reason_code:'',note:'Readiness only'};assert(compareScenarioExpectation(readyOnly,missing).matched);assert.throws(()=>validateScenarioFile({format_version:1,scenarios:[{...scenario,expectation:{...scenario.expectation,tasks:[]}}]}));
+assert(expectedTaskLabel(scenario.expectation.tasks[0],{policies:[{name:'Чтение БД',tasks:[{id:'owner',role_id:'tech'}]}],roles:[{id:'tech',name:'Технический владелец'}]}).includes('Чтение БД → Технический владелец'));
+console.log('PASS visible 4/4 cannot disguise global failure; personal exact expectations persist and catch missing security');

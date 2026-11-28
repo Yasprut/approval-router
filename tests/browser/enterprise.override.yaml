@@ -1,0 +1,10 @@
+# Fresh enterprise-only verification project; no host ports or ordinary volumes.
+services:
+  router:
+    ports: !override []
+  browser-tests:
+    environment:
+      SMOKE_ISOLATED: "1"
+    depends_on:
+      enterprise-draft:
+        condition: service_completed_successfully

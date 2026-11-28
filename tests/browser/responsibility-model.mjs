@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';
+import {within,can,resourceArea,categoryOptions,categoryLabel} from '../../internal/adminhttp/ui/responsibility-view.js';
+const config={enabled:true,areas:[{id:'it',name:'IT',root_id:'it-root'},{id:'redis',name:'Redis',root_id:'redis-root',parent_id:'it'},{id:'fin',name:'Finance',root_id:'fin-root'}],grants:[{account_id:'redis-admin',area_id:'redis',view:true,edit:true,review:true,publish:true}],owners:{categories:{db:'it',money:'fin'}},category_access:[{category_id:'db',area_id:'redis'}]};
+const graph={resources:[{id:'it-root'},{id:'redis-root',parent_id:'it-root'},{id:'db1',parent_id:'redis-root',category_id:'db'}],categories:[{id:'db',name:'БД'},{id:'money',name:'Finance'},{id:'local',name:'БД',owner_area_id:'redis'}]};
+assert.equal(within(config,'redis','it'),true);assert.equal(can(config,'redis-admin','fin','view'),false);assert.equal(resourceArea(config,graph,'db1'),'redis');assert.deepEqual(categoryOptions({config},graph,graph.resources[2],'redis-admin').map(c=>c.id),['db','local']);assert.match(categoryLabel({config},graph.categories[0]),/IT/);
+console.log('PASS independent scoped capabilities, ancestor visibility boundary, provided and local categories, owner labels');

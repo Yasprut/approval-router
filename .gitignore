@@ -1,0 +1,34 @@
+# Local agent instructions and working documents
+/.agents/
+/.codex/
+/AGENTS.md
+/docs/*
+!/docs/assigned-layout-api.md
+!/docs/cabinet-publication-guide.md
+!/docs/checks-experience-api.md
+!/docs/integration-api-guide.md
+!/docs/responsibility-api.md
+
+# Local deployments, exports and generated test output
+/var/
+/output/
+/evidence/
+.env
+.env.*
+!.env.example
+accounts.json
+credentials.json
+demo-password
+*.key
+*.pem
+*.log
+*.pprof
+*.test
+/routerd
+/router-demo
+/cabinet-account
+node_modules/
+test-results/
+playwright-report/
+__pycache__/
+.DS_Store

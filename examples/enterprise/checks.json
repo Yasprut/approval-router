@@ -1,0 +1,497 @@
+{
+  "checks": [
+    {
+      "id": "01-prod-read-pii",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-prod",
+        "access_type_id": "db_read"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-production",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_read-owner",
+              "resource_id": "pg-orders-prod",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "02-prod-write-two-systems",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-prod",
+        "access_type_id": "db_write"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-production",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_write-owner",
+              "resource_id": "pg-orders-prod",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "03-prod-admin-all",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-prod",
+        "access_type_id": "db_admin"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-production",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_admin-owner",
+              "resource_id": "pg-orders-prod",
+              "mode": "all",
+              "candidates": [
+                "boris"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "04-read-audit-exception",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-prod",
+        "access_type_id": "db_read",
+        "purpose": "audit"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-production",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_read-owner",
+              "resource_id": "pg-orders-prod",
+              "mode": "any_one"
+            }
+          ]
+        ],
+        "forbidden_task_ids": [
+          "db-read-privacy"
+        ]
+      }
+    },
+    {
+      "id": "05-long-db-access",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-prod",
+        "access_type_id": "db_read",
+        "duration_days": 60
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-production",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_read-owner",
+              "resource_id": "pg-orders-prod",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "06-dev-write",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-orders-dev",
+        "access_type_id": "db_write"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-standard",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_write-owner",
+              "resource_id": "pg-orders-dev",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "07-missing-criticality",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-plain",
+        "access_type_id": "db_write"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "db-standard",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db_write-owner",
+              "resource_id": "pg-plain",
+              "mode": "any_one"
+            }
+          ]
+        ],
+        "forbidden_task_ids": [
+          "db_write-systems",
+          "db_write-security"
+        ]
+      }
+    },
+    {
+      "id": "08-platform-admin",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-platform",
+        "access_type_id": "platform_admin"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "platform",
+        "stages": [
+          [
+            {
+              "policy_task_id": "platform-owner-task",
+              "resource_id": "pg-platform",
+              "mode": "all"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "09-service-admin-pii",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "checkout-service",
+        "access_type_id": "service_admin"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "service",
+        "stages": [
+          [
+            {
+              "policy_task_id": "service-owner-task",
+              "resource_id": "checkout-service",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "10-storage-read-pii",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "bucket-orders",
+        "access_type_id": "storage_read"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "storage",
+        "stages": [
+          [
+            {
+              "policy_task_id": "storage-owner-task",
+              "resource_id": "bucket-orders",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "11-finance-export-all",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "seller-payouts",
+        "access_type_id": "data_export"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "data-finance",
+        "stages": [
+          [
+            {
+              "policy_task_id": "data-owner-task",
+              "resource_id": "seller-payouts",
+              "mode": "all"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "12-finance-long-access",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "ledger",
+        "access_type_id": "data_view",
+        "duration_days": 60
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "data-finance",
+        "stages": [
+          [
+            {
+              "policy_task_id": "data-owner-task",
+              "resource_id": "ledger",
+              "mode": "all"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "13-customer-export",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "customer-mart",
+        "access_type_id": "data_export"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "data-standard",
+        "stages": [
+          [
+            {
+              "policy_task_id": "data-owner-task",
+              "resource_id": "customer-mart",
+              "mode": "all"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "14-payment-execution",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "bank-payments",
+        "access_type_id": "payment_execute"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "finance-operations",
+        "stages": [
+          [
+            {
+              "policy_task_id": "finance-operation-controller",
+              "resource_id": "bank-payments",
+              "mode": "all"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "15-warehouse-stock-adjust",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "ber1-storage",
+        "access_type_id": "stock_adjust"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "warehouse",
+        "stages": [
+          [
+            {
+              "policy_task_id": "warehouse-owner-task",
+              "resource_id": "ber1-storage",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "16-warehouse-site-only",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "site-ber1",
+        "access_type_id": "stock_view"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "warehouse",
+        "stages": [
+          [
+            {
+              "policy_task_id": "warehouse-owner-task",
+              "resource_id": "site-ber1",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "17-forklift-safety-all",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "ber1-forklift",
+        "access_type_id": "equipment_operate"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "equipment",
+        "stages": [
+          [
+            {
+              "policy_task_id": "equipment-owner-task",
+              "resource_id": "ber1-forklift",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "18-equipment-maintenance",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "sea1-conveyor",
+        "access_type_id": "equipment_maintain"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "equipment",
+        "stages": [
+          [
+            {
+              "policy_task_id": "equipment-owner-task",
+              "resource_id": "sea1-conveyor",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "19-low-risk-scanner",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "dfw1-scanner",
+        "access_type_id": "equipment_operate"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "equipment",
+        "stages": [
+          [
+            {
+              "policy_task_id": "equipment-owner-task",
+              "resource_id": "dfw1-scanner",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "20-fleet-dispatch",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "fleet-eu",
+        "access_type_id": "fleet_dispatch"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "partial",
+        "layout_id": "transport",
+        "stages": [
+          [
+            {
+              "policy_task_id": "fleet-owner-task",
+              "resource_id": "fleet-eu",
+              "mode": "any_one"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "21-unassigned-no-inheritance",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-unassigned",
+        "access_type_id": "db_read"
+      },
+      "expect": "unresolved",
+      "reason_code": "APPROVER_NOT_ASSIGNED"
+    },
+    {
+      "id": "22-undefined-system-order",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "pg-unordered",
+        "access_type_id": "db_write"
+      },
+      "expect": "unresolved",
+      "reason_code": "USING_RESOURCE_ORDER_UNDEFINED"
+    }
+  ]
+}

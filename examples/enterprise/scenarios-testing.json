@@ -1,0 +1,295 @@
+[
+  {
+    "id": "enterprise-testing-23-redis-empty-30",
+    "title": "Redis: 30 дней, пустая локальная часть",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-redis-empty",
+      "access_type_id": "db_read",
+      "duration_days": "30",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Redis: 30 дней, пустая локальная часть. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": true,
+      "tasks": [
+        {
+          "task_id": "db_read-owner",
+          "resource_id": "demo-redis-empty",
+          "mode": "any_one",
+          "stage": 1,
+          "candidate_ids": [
+            "anna"
+          ]
+        }
+      ]
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-24-redis-empty-31",
+    "title": "Redis: 31 день, общие требования сохраняются",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-redis-empty",
+      "access_type_id": "db_read",
+      "duration_days": "31",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Redis: 31 день, общие требования сохраняются. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": true,
+      "tasks": [
+        {
+          "task_id": "db_read-owner",
+          "resource_id": "demo-redis-empty",
+          "mode": "any_one",
+          "stage": 1,
+          "candidate_ids": [
+            "anna"
+          ]
+        },
+        {
+          "task_id": "demo-db-long-security-task",
+          "resource_id": "demo-redis-empty",
+          "mode": "any_one",
+          "stage": 2,
+          "candidate_ids": [
+            "security-mina"
+          ]
+        },
+        {
+          "task_id": "db-duration-review",
+          "resource_id": "demo-redis-empty",
+          "mode": "all",
+          "stage": 3,
+          "candidate_ids": [
+            "app-olga"
+          ]
+        }
+      ]
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-25-pg-local-30",
+    "title": "PostgreSQL: собственная проверка, 30 дней",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-pg-local",
+      "access_type_id": "db_read",
+      "duration_days": "30",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "PostgreSQL: собственная проверка, 30 дней. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": true,
+      "tasks": [
+        {
+          "task_id": "db_read-owner",
+          "resource_id": "demo-pg-local",
+          "mode": "any_one",
+          "stage": 1,
+          "candidate_ids": [
+            "anna"
+          ]
+        },
+        {
+          "task_id": "demo-pg-private-task",
+          "resource_id": "demo-pg-local",
+          "mode": "any_one",
+          "stage": 2,
+          "candidate_ids": [
+            "app-olga"
+          ]
+        }
+      ]
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-26-pg-local-31",
+    "title": "PostgreSQL: собственная проверка + общие, 31 день",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-pg-local",
+      "access_type_id": "db_read",
+      "duration_days": "31",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "PostgreSQL: собственная проверка + общие, 31 день. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": true,
+      "tasks": [
+        {
+          "task_id": "db_read-owner",
+          "resource_id": "demo-pg-local",
+          "mode": "any_one",
+          "stage": 1,
+          "candidate_ids": [
+            "anna"
+          ]
+        },
+        {
+          "task_id": "demo-pg-private-task",
+          "resource_id": "demo-pg-local",
+          "mode": "any_one",
+          "stage": 2,
+          "candidate_ids": [
+            "app-olga"
+          ]
+        },
+        {
+          "task_id": "demo-db-long-security-task",
+          "resource_id": "demo-pg-local",
+          "mode": "any_one",
+          "stage": 3,
+          "candidate_ids": [
+            "security-mina"
+          ]
+        },
+        {
+          "task_id": "db-duration-review",
+          "resource_id": "demo-pg-local",
+          "mode": "all",
+          "stage": 4,
+          "candidate_ids": [
+            "app-olga"
+          ]
+        }
+      ]
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-27-redis-pii-global",
+    "title": "Redis с ПДн: защищённый контроль чтения",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-redis-pii",
+      "access_type_id": "db_read",
+      "duration_days": "30",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Redis с ПДн: защищённый контроль чтения. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": true,
+      "tasks": [
+        {
+          "task_id": "db_read-owner",
+          "resource_id": "demo-redis-pii",
+          "mode": "any_one",
+          "stage": 1,
+          "candidate_ids": [
+            "anna"
+          ]
+        },
+        {
+          "task_id": "db-read-privacy",
+          "resource_id": "demo-redis-pii",
+          "mode": "any_one",
+          "stage": 2,
+          "candidate_ids": [
+            "privacy"
+          ]
+        }
+      ]
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-28-redis-unowned",
+    "title": "Redis без владельца: ожидаемая неразрешённость",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "demo-redis-unowned",
+      "access_type_id": "db_read",
+      "duration_days": "31",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "unresolved",
+      "reason_code": "APPROVER_NOT_ASSIGNED",
+      "note": "Redis без владельца: ожидаемая неразрешённость. Ожидание задано в учебном наборе независимо от расчёта.",
+      "check_tasks": false,
+      "tasks": []
+    },
+    "source": "Учебный набор enterprise-demo-v2: защищённые общие требования"
+  },
+  {
+    "id": "enterprise-testing-existing-redis",
+    "title": "Redis Sessions: существующий экземпляр",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "redis-sessions",
+      "access_type_id": "db_read",
+      "duration_days": "30",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Проверить готовность и визуально общий и локальный уровни. Точный состав задан отдельно для новых учебных ресурсов.",
+      "check_tasks": false,
+      "tasks": []
+    },
+    "source": "Учебный набор enterprise-demo-v2"
+  },
+  {
+    "id": "enterprise-testing-operator-experiment",
+    "title": "Сохранённые частные правила Redis: user-redis",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "redis-sessions",
+      "access_type_id": "db_read",
+      "duration_days": "30",
+      "purpose": "user-redis"
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Проверить готовность и визуально общий и локальный уровни. Точный состав задан отдельно для новых учебных ресурсов.",
+      "check_tasks": false,
+      "tasks": []
+    },
+    "source": "Учебный набор enterprise-demo-v2"
+  },
+  {
+    "id": "enterprise-testing-warehouse",
+    "title": "Склад BER1: общие требования другой категории",
+    "request": {
+      "requester_id": "requester",
+      "resource_id": "ber1-storage",
+      "access_type_id": "stock_adjust",
+      "duration_days": "30",
+      "purpose": ""
+    },
+    "virtual_ids": [],
+    "expectation": {
+      "state": "ready",
+      "reason_code": "",
+      "note": "Проверить готовность и визуально общий и локальный уровни. Точный состав задан отдельно для новых учебных ресурсов.",
+      "check_tasks": false,
+      "tasks": []
+    },
+    "source": "Учебный набор enterprise-demo-v2"
+  }
+]

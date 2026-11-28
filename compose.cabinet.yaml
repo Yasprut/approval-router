@@ -1,0 +1,13 @@
+# Set up accounts as described in docs/cabinet-publication-guide.md.
+services:
+  router:
+    environment:
+      ADMIN_ACCOUNTS_FILE: /etc/router/cabinet/accounts.json
+    volumes:
+      - ${ADMIN_ACCOUNTS_DIR:-./var/cabinet}:/etc/router/cabinet:ro
+  demo:
+    environment:
+      ADMIN_LOGIN_ID: ${ADMIN_LOGIN_ID:-admin}
+      ADMIN_PASSWORD_FILE: /run/cabinet-password
+    volumes:
+      - ${ADMIN_PASSWORD_FILE:-./var/cabinet/demo-password}:/run/cabinet-password:ro

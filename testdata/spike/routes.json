@@ -1,0 +1,112 @@
+{
+  "status": "synthetic route expectations, not approved company policies or final gRPC error codes",
+  "base_snapshot_id": "catalog-v1",
+  "cases": [
+    {
+      "id": "it_pg143_modify",
+      "request": {"requester_id": "requester", "resource_id": "pg143", "access": "modify_data", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "it_modify",
+      "matching_policy_ids": ["it_owner", "it_high_criticality"],
+      "expected_stages": [
+        {"tasks": [{"reason": "technical_owner_on_target", "mode": "any_one", "candidate_ids": ["anna", "boris"]}]},
+        {"tasks": [{"reason": "system_owner_via_u_fin_pg", "mode": "any_one", "candidate_ids": ["maria"]}]},
+        {"tasks": [{"reason": "system_owner_via_u_stock_pg", "mode": "any_one", "candidate_ids": ["oleg"]}]},
+        {"tasks": [{"reason": "security_on_target", "mode": "any_one", "candidate_ids": ["irina"]}]}
+      ]
+    },
+    {
+      "id": "it_pg144_missing_attribute",
+      "request": {"requester_id": "requester", "resource_id": "pg144", "access": "modify_data", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "it_modify",
+      "matching_policy_ids": ["it_owner"],
+      "expected_stages": [
+        {"tasks": [{"reason": "technical_owner_on_target", "mode": "any_one", "candidate_ids": ["anna"]}]}
+      ]
+    },
+    {
+      "id": "it_pg145_missing_owner",
+      "request": {"requester_id": "requester", "resource_id": "pg145", "access": "modify_data", "on_date": "2026-10-12"},
+      "expected_status": "UNRESOLVED",
+      "selected_layout_id": "it_modify",
+      "matching_policy_ids": ["it_owner"],
+      "expected_issues": ["REQUIRED_TASK_WITHOUT_CANDIDATES"]
+    },
+    {
+      "id": "it_pg143_read_without_policy",
+      "request": {"requester_id": "requester", "resource_id": "pg143", "access": "read_data", "on_date": "2026-10-12"},
+      "expected_status": "UNRESOLVED",
+      "selected_layout_id": "it_read",
+      "expected_issues": ["NO_MATCHING_POLICY"]
+    },
+    {
+      "id": "finance_payment_registry_export_45_days",
+      "request": {"requester_id": "requester", "resource_id": "payment_registry", "access": "export", "duration_days": 45, "purpose": "audit", "on_date": "2026-10-12"},
+      "confirmed_absences": [{"person_id": "elena", "starts_on": "2026-10-10", "ends_on": "2026-10-20"}],
+      "expected_status": "READY",
+      "selected_layout_id": "finance_export",
+      "matching_policy_ids": ["finance_owner", "finance_long_confidential_audit"],
+      "expected_stages": [
+        {"tasks": [{"reason": "data_owner_personal_delegate", "mode": "any_one", "candidate_ids": ["svetlana"]}]},
+        {"tasks": [{"reason": "finance_control_for_confidential_long_access", "mode": "all", "candidate_ids": ["controller1", "controller2"]}]}
+      ]
+    },
+    {
+      "id": "finance_payment_registry_export_15_days",
+      "request": {"requester_id": "requester", "resource_id": "payment_registry", "access": "export", "duration_days": 15, "purpose": "audit", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "finance_export",
+      "matching_policy_ids": ["finance_owner"],
+      "expected_stages": [
+        {"tasks": [{"reason": "data_owner_on_target", "mode": "any_one", "candidate_ids": ["elena"]}]}
+      ]
+    },
+    {
+      "id": "warehouse_forklift_operation",
+      "request": {"requester_id": "requester", "resource_id": "forklift7", "access": "operate", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "warehouse_operate",
+      "matching_policy_ids": ["warehouse_owner", "warehouse_high_risk"],
+      "expected_stages": [
+        {"tasks": [{"reason": "equipment_owner_on_target", "mode": "any_one", "candidate_ids": ["worker1", "worker2"]}]},
+        {"tasks": [{"reason": "work_safety_for_high_risk", "mode": "any_one", "candidate_ids": ["safety"]}]}
+      ]
+    },
+    {
+      "id": "warehouse_same_person_in_two_tasks",
+      "request": {"requester_id": "worker1", "resource_id": "forklift8", "access": "operate", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "warehouse_operate",
+      "matching_policy_ids": ["warehouse_owner", "warehouse_high_risk"],
+      "expected_stages": [
+        {"tasks": [{"reason": "equipment_owner_on_target", "mode": "any_one", "candidate_ids": ["worker1"]}]},
+        {"tasks": [{"reason": "work_safety_for_high_risk", "mode": "any_one", "candidate_ids": ["worker1"]}]}
+      ]
+    },
+    {
+      "id": "it_self_approval_and_duplicate_paths",
+      "request": {"requester_id": "anna", "resource_id": "pg143", "access": "modify_data", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "it_modify",
+      "matching_policy_ids": ["it_owner", "it_high_criticality"],
+      "expected_stages": [
+        {"tasks": [{"reason": "technical_owner_on_target", "mode": "any_one", "candidate_ids": ["anna", "boris"]}]},
+        {"tasks": [{"reason": "system_owner_via_u_fin_pg", "mode": "any_one", "candidate_ids": ["maria"]}]},
+        {"tasks": [{"reason": "system_owner_via_u_stock_pg", "mode": "any_one", "candidate_ids": ["oleg"]}]},
+        {"tasks": [{"reason": "security_on_target", "mode": "any_one", "candidate_ids": ["irina"]}]}
+      ]
+    },
+    {
+      "id": "it_pg143_modify_draft",
+      "snapshot_id": "catalog-v2",
+      "request": {"requester_id": "requester", "resource_id": "pg143", "access": "modify_data", "on_date": "2026-10-12"},
+      "expected_status": "READY",
+      "selected_layout_id": "it_modify",
+      "matching_policy_ids": ["it_owner"],
+      "expected_stages": [
+        {"tasks": [{"reason": "technical_owner_on_target", "mode": "any_one", "candidate_ids": ["anna"]}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "checks": [
+    {
+      "id": "redis-short",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "redis",
+        "access_type_id": "read",
+        "duration_days": 30
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "exact",
+        "layout_id": "redis-local",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db-owner-task",
+              "resource_id": "redis",
+              "mode": "any_one",
+              "candidates": [
+                "redis-owner"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "redis-long",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "redis",
+        "access_type_id": "read",
+        "duration_days": 31
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "exact",
+        "layout_id": "redis-local",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db-owner-task",
+              "resource_id": "redis",
+              "mode": "any_one",
+              "candidates": [
+                "redis-owner"
+              ]
+            }
+          ],
+          [
+            {
+              "policy_task_id": "db-security-task",
+              "resource_id": "redis",
+              "mode": "any_one",
+              "candidates": [
+                "security"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "postgres-long",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "postgres",
+        "access_type_id": "read",
+        "duration_days": 31
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "exact",
+        "layout_id": "pg-local",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db-owner-task",
+              "resource_id": "postgres",
+              "mode": "any_one",
+              "candidates": [
+                "pg-owner"
+              ]
+            }
+          ],
+          [
+            {
+              "policy_task_id": "pg-check-task",
+              "resource_id": "postgres",
+              "mode": "any_one",
+              "candidates": [
+                "dba"
+              ]
+            }
+          ],
+          [
+            {
+              "policy_task_id": "db-security-task",
+              "resource_id": "postgres",
+              "mode": "any_one",
+              "candidates": [
+                "security"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "redis-explicit-exception",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "redis",
+        "access_type_id": "read",
+        "duration_days": 31,
+        "purpose": "approved-exception"
+      },
+      "expect": "ready",
+      "route": {
+        "format_version": 1,
+        "mode": "exact",
+        "layout_id": "redis-local",
+        "stages": [
+          [
+            {
+              "policy_task_id": "db-owner-task",
+              "resource_id": "redis",
+              "mode": "any_one",
+              "candidates": [
+                "redis-owner"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "unowned",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "unowned",
+        "access_type_id": "read",
+        "duration_days": 31
+      },
+      "expect": "unresolved",
+      "reason_code": "APPROVER_NOT_ASSIGNED"
+    },
+    {
+      "id": "other",
+      "request": {
+        "requester_id": "requester",
+        "resource_id": "other",
+        "access_type_id": "read",
+        "duration_days": 31
+      },
+      "expect": "unresolved",
+      "reason_code": "NO_MATCHING_POLICY"
+    }
+  ]
+}

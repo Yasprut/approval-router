@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {configuredStages,commonPositionChoices,protectedExclusions} from '../../internal/adminhttp/ui/common-requirements.js';
+import {graphIssues,workspaceURL,parseWorkspaceURL} from '../../internal/adminhttp/ui/workspace-model.js';
+import {conditionFingerprint} from '../../internal/adminhttp/ui/policy-context.js';
+const g=JSON.parse(fs.readFileSync(new URL('../../examples/common-requirements/catalog.json',import.meta.url)));
+const original=structuredClone(g);
+assert.deepEqual(configuredStages(g,g.layouts[0]).map(s=>s.id),['common-owner','common-security']);
+assert.deepEqual(configuredStages(g,g.layouts[1]).map(s=>s.id),['common-owner','pg-dba','common-security']);
+assert.deepEqual(commonPositionChoices(g,'target').map(s=>s.id),['common-owner','common-security']);
+assert.equal(commonPositionChoices(g,'reverse_uses').length,0);
+assert.equal(protectedExclusions(g,g.policies[3]).length,1);
+assert.deepEqual(graphIssues(g),[]);assert.deepEqual(g,original,'rendering configuration must not mutate it');
+assert.equal(parseWorkspaceURL(workspaceURL({page:'common_stages',entity:'common-owner'})).page,'common_stages');
+g.policies[3].exception_reason='';assert.ok(graphIssues(g).some(i=>i.field==='exception_reason'));g.policies[3].exception_reason='Причина';
+const old=conditionFingerprint(g);g.common_stages[0].phase='after_local';assert.notEqual(conditionFingerprint(g),old,'common ordering invalidates stale research');
+g.policies[0].tasks[0].position='pg-dba';assert.ok(graphIssues(g).some(i=>i.field==='task-position:0'));
+console.log('PASS common stages around independent local layouts, protected placements, explicit exceptions, immutable rendering and stale research');

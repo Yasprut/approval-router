@@ -1,0 +1,8 @@
+{
+  "name": "approval-router-browser-smoke",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"smoke": "node smoke.mjs"},
+  "dependencies": {"playwright": "1.62.1"}
+}

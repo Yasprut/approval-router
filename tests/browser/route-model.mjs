@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {reviewChanges,replacementOrigins,taskRole,conditionText,positionChoices} from '../../internal/adminhttp/ui/route-model.js';
+const task={ID:'opaque',Name:'Rule'};
+const changes=[{kind:'mode',task,stage:1,before:'all'}];
+assert.equal(reviewChanges({difference:{format_version:1,changes}}),changes,'render the actual persisted server changes');
+assert.deepEqual(reviewChanges({changed:true}),[{kind:'legacy'}],'do not recompute an approved legacy preview');
+assert.deepEqual(reviewChanges({difference:{changes:[]}}),[]);
+assert.deepEqual(reviewChanges({difference:{format_version:1,structural:false,changes:null}}),[],'an empty Go slice is no difference, not a legacy result');
+const graph={assignments:[{id:'assign',role_id:'owners'}],roles:[{id:'owners',name:'Owners'}],replacements:[{id:'r1',person_id:'a',replacement_person_id:'x'},{id:'r2',person_id:'x',replacement_person_id:'y'}],categories:[{id:'cat',name:'Category',attributes:[{id:'risk',name:'Risk'}]}]};
+const replacement={...task,Evidence:[{UserID:'y',Paths:[[{Kind:'assignment',ID:'assign'},{Kind:'replacement',ID:'r1'},{Kind:'replacement',ID:'r2'}]]}]};
+assert.deepEqual(replacementOrigins(replacement,graph),['a'],'chained replacement identifies original absentee');assert.equal(taskRole(replacement,graph),'Owners');
+assert.equal(conditionText({kind:'resource_attr_eq',attribute:'risk',value:false},graph),'Risk = нет');
+const positions=positionChoices({layouts:[{name:'Private',positions:[{id:'first',kind:'parallel'},{id:'shared',kind:'parallel'}]},{name:'General',positions:[{id:'shared',kind:'parallel'},{id:'using',kind:'reverse_uses_sequence'}]}]},'target');
+assert.equal(positions.find(position=>position.id==='shared').name,'Private · Этап 2 / General · Этап 1 · параллельно');assert.ok(!positions.some(position=>position.id==='using'));
+console.log('PASS stable route identities, stage moves, modes, candidates, evidence, layout, unresolved and chained replacement origins');

@@ -1,0 +1,127 @@
+services:
+  catalog-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: router
+      POSTGRES_PASSWORD: router
+      POSTGRES_DB: router
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U router -d router"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  openfga-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: openfga
+      POSTGRES_PASSWORD: openfga
+      POSTGRES_DB: openfga
+    volumes:
+      - openfga-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfga -d openfga"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  openfga-migrate:
+    image: openfga/openfga:v1.21.0
+    command: migrate
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:openfga@openfga-db:5432/openfga?sslmode=disable
+    depends_on:
+      openfga-db:
+        condition: service_healthy
+
+  openfga:
+    image: openfga/openfga:v1.21.0
+    command: run
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:openfga@openfga-db:5432/openfga?sslmode=disable
+    depends_on:
+      openfga-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=localhost:8081"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  router:
+    build:
+      context: .
+      target: router
+    environment:
+      CATALOG_DSN: postgres://router:router@catalog-db:5432/router?sslmode=disable
+      OPENFGA_URL: http://openfga:8080
+      CHECK_SUITE_FILE: /etc/router/checks.json
+      BUSINESS_TZ: Europe/Moscow
+      GRPC_ADDR: :50051
+      ADMIN_ADDR: :8081
+      ADMIN_ACCOUNTS_FILE: ${ADMIN_ACCOUNTS_FILE:-}
+      INTEGRATION_SOURCES_FILE: ${INTEGRATION_SOURCES_FILE:-}
+      ROUTE_TIMEOUT: ${ROUTE_TIMEOUT:-15s}
+      ADMIN_TIMEOUT: ${ADMIN_TIMEOUT:-60s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-5s}
+      ROUTE_CONCURRENCY: ${ROUTE_CONCURRENCY:-8}
+      ADMIN_CONCURRENCY: ${ADMIN_CONCURRENCY:-1}
+      OPENFGA_CONCURRENCY: ${OPENFGA_CONCURRENCY:-8}
+    volumes:
+      - ./examples/demo/checks.json:/etc/router/checks.json:ro
+    ports:
+      - "127.0.0.1:15051:50051"
+      - "127.0.0.1:18081:8081"
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      openfga:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8081/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      target: demo
+    environment:
+      ADMIN_URL: http://router:8081
+      ROUTE_GRPC_ADDR: router:50051
+    depends_on:
+      router:
+        condition: service_healthy
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      target: tests
+    environment:
+      CATALOG_TEST_DSN: postgres://router:router@catalog-db:5432/router?sslmode=disable
+      OPENFGA_TEST_URL: http://openfga:8080
+    depends_on:
+      router:
+        condition: service_healthy
+
+  browser-tests:
+    profiles: ["browser-test"]
+    build:
+      context: .
+      target: browser-tests
+    environment:
+      UI_BASE_URL: http://router:8081
+    depends_on:
+      router:
+        condition: service_healthy
+
+volumes:
+  catalog-data:
+  openfga-data:

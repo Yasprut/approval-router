@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {requestCompatibility,coverageAdvice,validateScenarioFile} from '../../internal/adminhttp/ui/research-model.js';
+const graph={people:[{id:'a'},{id:'b'}],categories:[{id:'db',access_types:[{id:'read'}]}],resources:[{id:'r',category_id:'db',requestable:true},{id:'new',category_id:'db',requestable:true}],policies:[{id:'common'},{id:'new-policy'}]};
+const request={requester_id:'a',resource_id:'r',access_type_id:'read',purpose:'audit',duration_days:'31'};
+assert.deepEqual(requestCompatibility(request,['b'],graph),{});
+const changed=structuredClone(graph);changed.resources[0].disabled_access_type_ids=['read'];changed.people.pop();const incompatible=requestCompatibility(request,['b'],changed);assert(incompatible.access_type_id);assert(incompatible.virtual_absent_user_ids);assert.equal(request.resource_id,'r');assert.equal(request.duration_days,'31');
+const advisory=coverageAdvice(graph,{checks:[{request:{resource_id:'r'}}]},{cases:[{candidate:{Ready:[{Tasks:[{PolicyID:'common'}]}]}}]});assert.deepEqual(advisory.resources.map(r=>r.id),['new']);assert.deepEqual(advisory.policies.map(p=>p.id),['new-policy']);assert.equal(coverageAdvice(graph,{checks:[]},null).policies,null);
+const scenario={title:'Independent',request,virtual_ids:['b'],expectation:{state:'ready',reason_code:'',note:'Owner and one security reviewer'},source:'v1'};
+assert.deepEqual(validateScenarioFile({format_version:1,scenarios:[scenario]})[0],scenario);
+for(const altered of [{...scenario,expectation:{state:'ready',note:'',reason_code:''}},{...scenario,request:{...request,duration_days:'0'}},{...scenario,virtual_ids:['b','b']}])assert.throws(()=>validateScenarioFile({format_version:1,scenarios:[altered]}));
+assert.throws(()=>validateScenarioFile({format_version:1,scenarios:Array(51).fill(scenario)}));
+console.log('PASS request identity, incompatible access/absence, finite-suite advice, independent scenario validation');

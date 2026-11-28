@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "policy_semantics_version": 1,
+  "categories": [
+    {"id":"db_instance","name":"Database instance","access_types":[{"id":"modify_data","name":"Modify data"},{"id":"read_data","name":"Read data"}],"attributes":[{"id":"criticality","name":"Criticality","kind":"string"}]},
+    {"id":"dataset","name":"Financial dataset","access_types":[{"id":"export","name":"Export"}],"attributes":[{"id":"classification","name":"Classification","kind":"string"}]},
+    {"id":"equipment","name":"Warehouse equipment","access_types":[{"id":"operate","name":"Operate"}],"attributes":[{"id":"risk_class","name":"Risk class","kind":"string"}]}
+  ],
+  "resources": [
+    {"id":"pg143","name":"PostgreSQL 143","category_id":"db_instance","requestable":true,"attributes":{"criticality":"high"}},
+    {"id":"pg143-plain","name":"PostgreSQL without criticality","category_id":"db_instance","requestable":true},
+    {"id":"payments","name":"Payments","category_id":"dataset","requestable":true,"attributes":{"classification":"confidential"}},
+    {"id":"forklift","name":"Forklift","category_id":"equipment","requestable":true,"attributes":{"risk_class":"high"}}
+  ],
+  "people": [], "groups": [],
+  "roles": [
+    {"id":"technical_owner","name":"Technical owner"},
+    {"id":"system_owner","name":"System owner"},
+    {"id":"security","name":"Security"},
+    {"id":"data_owner","name":"Data owner"},
+    {"id":"finance_control","name":"Finance control"},
+    {"id":"equipment_owner","name":"Equipment owner"},
+    {"id":"work_safety","name":"Work safety"}
+  ],
+  "memberships": [], "assignments": [], "uses": [],
+  "layouts": [
+    {"id":"general","name":"General","conditions":[],"positions":[{"id":"technical_owner","kind":"parallel"}]},
+    {"id":"it_modify","name":"IT modify","conditions":[{"kind":"category_eq","value":"db_instance"},{"kind":"access_eq","value":"modify_data"}],"positions":[{"id":"technical_owner","kind":"parallel"},{"id":"using_systems","kind":"reverse_uses_sequence"},{"id":"security","kind":"parallel"}],"replaces_layout_ids":["general"]},
+    {"id":"it_read","name":"IT read","conditions":[{"kind":"category_eq","value":"db_instance"},{"kind":"access_eq","value":"read_data"}],"positions":[{"id":"technical_owner","kind":"parallel"}],"replaces_layout_ids":["general"]},
+    {"id":"finance_export","name":"Finance export","conditions":[{"kind":"category_eq","value":"dataset"},{"kind":"access_eq","value":"export"}],"positions":[{"id":"data_owner","kind":"parallel"},{"id":"finance_control","kind":"parallel"}],"replaces_layout_ids":["general"]},
+    {"id":"warehouse_operate","name":"Warehouse operate","conditions":[{"kind":"category_eq","value":"equipment"},{"kind":"access_eq","value":"operate"}],"positions":[{"id":"equipment_owner","kind":"parallel"},{"id":"work_safety","kind":"parallel"}],"replaces_layout_ids":["general"]},
+    {"id":"conflicting_it","name":"Conflicting IT layout","conditions":[{"kind":"resource_eq","value":"pg143"},{"kind":"purpose_eq","value":"conflict"}],"positions":[{"id":"technical_owner","kind":"parallel"}]}
+  ],
+  "policies": [
+    {"id":"it_owner","name":"IT owner","conditions":[{"kind":"category_eq","value":"db_instance"},{"kind":"access_eq","value":"modify_data"}],"tasks":[{"id":"it-owner","position":"technical_owner","source":"target","role_id":"technical_owner","mode":"any_one"}]},
+    {"id":"it_high","name":"High criticality IT","conditions":[{"kind":"category_eq","value":"db_instance"},{"kind":"access_eq","value":"modify_data"},{"kind":"resource_attr_eq","attribute":"criticality","value":"high"}],"tasks":[{"id":"it-users","position":"using_systems","source":"reverse_uses","role_id":"system_owner","mode":"any_one"},{"id":"it-security","position":"security","source":"target","role_id":"security","mode":"any_one"}]},
+    {"id":"it_audit_exception","name":"IT audit exception","conditions":[{"kind":"resource_eq","value":"pg143"},{"kind":"purpose_eq","value":"audit"}],"exclude_task_ids":["it-security"]},
+    {"id":"it_unplaced","name":"IT task without a position in read layout","conditions":[{"kind":"resource_eq","value":"pg143"},{"kind":"access_eq","value":"read_data"},{"kind":"purpose_eq","value":"unplaced"}],"tasks":[{"id":"it-unplaced","position":"security","source":"target","role_id":"security","mode":"any_one"}]},
+    {"id":"finance_owner","name":"Finance owner","conditions":[{"kind":"category_eq","value":"dataset"},{"kind":"access_eq","value":"export"}],"tasks":[{"id":"finance-owner","position":"data_owner","source":"target","role_id":"data_owner","mode":"any_one"}]},
+    {"id":"finance_control","name":"Finance control","conditions":[{"kind":"category_eq","value":"dataset"},{"kind":"access_eq","value":"export"},{"kind":"resource_attr_eq","attribute":"classification","value":"confidential"},{"kind":"duration_gt","value":30},{"kind":"purpose_eq","value":"audit"}],"tasks":[{"id":"finance-control","position":"finance_control","source":"target","role_id":"finance_control","mode":"all"}]},
+    {"id":"warehouse_owner","name":"Warehouse owner","conditions":[{"kind":"category_eq","value":"equipment"},{"kind":"access_eq","value":"operate"}],"tasks":[{"id":"warehouse-owner","position":"equipment_owner","source":"target","role_id":"equipment_owner","mode":"any_one"}]},
+    {"id":"warehouse_safety","name":"Warehouse safety","conditions":[{"kind":"category_eq","value":"equipment"},{"kind":"access_eq","value":"operate"},{"kind":"resource_attr_eq","attribute":"risk_class","value":"high"}],"tasks":[{"id":"warehouse-safety","position":"work_safety","source":"target","role_id":"work_safety","mode":"any_one"}]}
+  ]
+}

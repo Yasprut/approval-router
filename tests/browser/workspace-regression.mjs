@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {navigate} from './navigation.mjs';
+
+if(process.env.SMOKE_ISOLATED!=='1')throw new Error('Use a fresh isolated Compose project');
+const base=process.env.UI_BASE_URL||'http://router:8081';
+const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1500,height:1000}});
+const errors=[];page.on('pageerror',error=>errors.push(error.message));const acceptDialog=dialog=>dialog.accept();page.on('dialog',acceptDialog);
+const click=async label=>{if(!await navigate(page,label))await page.getByRole('button',{name:label,exact:true}).click();};
+const api=async(path,method='GET',data)=>{const response=await page.request.fetch(base+path,{method,data});assert.ok(response.ok(),`${path}: ${await response.text()}`);return response.json();};
+const notice=text=>page.locator('#notice').filter({hasText:text}).waitFor();
+const chooseResource=async id=>page.locator(`[data-list-id="${id}"]`).click();
+const field=(label,root=page)=>root.getByRole('combobox',{name:label,exact:true});
+try {
+  await page.goto(base);assert.equal((await api('/admin/active')).active,null);
+  const graph=await api('/demo.json');
+  graph.resources.push({id:'it',name:'ИТ',category_id:'database'},{id:'platform',name:'PostgreSQL',parent_id:'it',category_id:'database'},
+    {id:'finance2',name:'Вторая финансовая система',category_id:'database'},
+    {id:'same-finance',name:'PostgreSQL 143',parent_id:'billing',category_id:'database'});
+  graph.resources.find(resource=>resource.id==='pg143').parent_id='platform';
+  for(let index=0;index<5;index++)graph.resources.push({id:'extra-'+index,name:'Пример '+index,category_id:'database'});
+  graph.people.push({id:'anna-two',name:'Анна'});
+  graph.uses[0].order=1;graph.uses.push({id:'use-finance2',consumer_id:'finance2',provider_id:'pg143',order:2});
+  graph.assignments.push({id:'finance2-owner',resource_id:'finance2',role_id:'system_owner',subject_kind:'person',subject_id:'billing-owner'});
+  const original=await api('/admin/drafts','POST',{id:'workspace-original',graph});
+  await api('/admin/prepare','POST',{version_id:'workspace-version',draft_id:original.id,expected_revision:original.revision});
+  const preview=await api('/admin/previews','POST',{candidate_version_id:'workspace-version'});assert.equal(preview.passed,true);
+  await api('/admin/publish','POST',{review_id:preview.id,approved_result_sha256:preview.result_sha256});
+  const draftGraph=structuredClone(graph);draftGraph.uses.forEach(use=>use.order=0);
+  const draft=await api('/admin/drafts','POST',{id:'workspace-draft',graph:draftGraph});
+  await page.goto(base+'/#/catalog/resources/pg143?draft='+draft.id);
+  await page.locator('[data-entity-id="pg143"]').waitFor();
+  assert.deepEqual(await page.locator('#navigation button').allTextContents(),['Конфигурации','Каталог и граф','Правила маршрута','Проверки','Доступность']);
+  const parents=await field('Структурный родитель').locator('option').evaluateAll(options=>options.map(option=>option.value));
+  assert.equal(parents.includes('pg143'),false);assert.ok(parents.includes('it'));
+  assert.match(await page.locator('.resource-breadcrumbs').innerText(),/ИТ.*PostgreSQL.*PostgreSQL 143/s);
+  await field('Фильтр категории').selectOption('equipment');assert.equal(await page.locator('[data-list-id="forklift"]').count(),1);assert.equal(await page.locator('[data-list-id="pg143"]').count(),0);await field('Фильтр категории').selectOption('');
+  const search=page.getByRole('searchbox',{name:'Поиск в списке',exact:true});await search.fill('same-finance');
+  assert.equal(await page.locator('.entity-list [data-list-id="pg143"]').count(),0);assert.equal(await page.locator('[data-entity-id="pg143"]').count(),1,'search retains the selected editor');
+  await chooseResource('same-finance');assert.match(await page.locator('.resource-breadcrumbs').innerText(),/Финансовая система/);
+  await page.goBack();await page.locator('[data-entity-id="pg143"]').waitFor();await page.goForward();await page.locator('[data-entity-id="same-finance"]').waitFor();
+  await search.fill('');await chooseResource('pg143');
+  await page.getByRole('textbox',{name:'Название',exact:true}).fill('PostgreSQL 143 — новое имя');
+  assert.match(await page.locator('[data-list-id="pg143"]').innerText(),/новое имя/);
+  await click('Люди');await page.locator('[data-list-id="anna-two"]').click();assert.match(await page.locator('[data-list-id="anna-two"]').innerText(),/anna-two/);
+  await click('Ресурсы');assert.equal(await page.getByRole('textbox',{name:'Название',exact:true}).inputValue(),'PostgreSQL 143 — новое имя');
+  await click('Назначить ответственного');let dialog=page.getByRole('dialog');
+  assert.equal(await field('Ресурс',dialog).inputValue(),'pg143');assert.equal(await field('Ресурс',dialog).isDisabled(),true);
+  assert.equal(await field('Бизнес-роль',dialog).inputValue(),'');assert.equal(await field('Человек или группа',dialog).inputValue(),'');
+  await dialog.getByRole('button',{name:'Применить к черновику',exact:true}).click();assert.match(await dialog.innerText(),/Выберите все стороны/);
+  assert.equal((await api('/admin/drafts/'+draft.id)).graph.assignments.length,graph.assignments.length);
+  await field('Бизнес-роль',dialog).selectOption('safety');await field('Человек или группа',dialog).selectOption('boris');
+  await dialog.getByRole('button',{name:'Применить к черновику',exact:true}).click();await notice('изменение в черновике');
+  assert.equal(await page.locator('[data-entity-id="pg143"]').count(),1,'context remains on the resource');
+  const responsible=page.getByRole('heading',{name:'Ответственные',exact:true}).locator('..');assert.match(await responsible.innerText(),/Охрана труда.*Борис/s);
+  await responsible.getByRole('button',{name:'Удалить: Назначение: Охрана труда · Борис',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Отмена',exact:true}).click();assert.match(await responsible.innerText(),/Охрана труда/);
+  await responsible.getByRole('button',{name:'Удалить: Назначение: Охрана труда · Борис',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Удалить связь',exact:true}).click();
+  const ordering=page.getByRole('heading',{name:'Использующие системы',exact:true}).locator('..');assert.match(await ordering.innerText(),/Порядок не задан полностью/);
+  const rows=page.locator('[data-use-id]'),firstID=await rows.first().getAttribute('data-use-id');
+  await rows.first().getByRole('button',{name:/^Ниже:/}).click();assert.notEqual(await rows.first().getAttribute('data-use-id'),firstID);assert.match(await ordering.innerText(),/Полный порядок задан/);
+  await click('Сохранить весь граф');await notice('Сохранено');const saved=await api('/admin/drafts/'+draft.id);
+  assert.equal(saved.graph.assignments.length,graph.assignments.length);assert.deepEqual(saved.graph.uses.map(use=>use.order).sort(),[1,2]);
+  assert.deepEqual((await api('/admin/active/graph')).active.graph,graph,'published graph remains unchanged');
+  const permalink=page.url();await page.reload();await page.locator('[data-entity-id="pg143"]').waitFor();assert.equal(await page.getByRole('textbox',{name:'Название',exact:true}).inputValue(),'PostgreSQL 143 — новое имя');assert.equal(page.url(),permalink);
+  await click('Показать на графе');await page.locator('.graph-node.selected[data-node-key="resource:pg143"]').waitFor();await click('Редактировать запись');await page.locator('[data-entity-id="pg143"]').waitFor();
+  console.log('PASS five sections, paths/search/homonyms, history/permalink/reload, contextual relationships, explicit system order, published immutability');
+
+  await click('Группы');await page.locator('[data-list-id="db-owners"]').click();await click('Добавить участника');dialog=page.getByRole('dialog');assert.equal(await field('Группа',dialog).inputValue(),'db-owners');assert.equal(await field('Человек',dialog).inputValue(),'');
+  await field('Человек',dialog).selectOption('requester');await dialog.getByRole('button',{name:'Применить к черновику',exact:true}).click();
+  await page.locator('.object-relations').getByRole('button',{name:'Заявитель',exact:true}).click();await page.locator('[data-entity-id="requester"]').waitFor();assert.match(await page.locator('.object-relations').innerText(),/Владельцы базы/);
+  await click('Политики');await click('Добавить');await page.getByRole('textbox',{name:'Название',exact:true}).fill('Политика проверки фокуса');await click('Добавить условие');
+  const condition=field('Условие 1');await condition.focus();await condition.selectOption('resource_eq');assert.equal(await condition.evaluate(input=>input===document.activeElement),true,'changing a condition retains focus');assert.equal(await field('Ресурс').inputValue(),'');
+  const refSearch=page.getByRole('searchbox',{name:'Поиск: Ресурс',exact:true});await refSearch.fill('same-finance');assert.ok((await field('Ресурс').locator('option').allTextContents()).some(text=>text.includes('Финансовая система')));
+  await field('Ресурс').selectOption('same-finance');await click('Добавить задачу');assert.equal(await field('Роль согласующих').inputValue(),'');assert.equal(await field('Этап общей схемы').inputValue(),'');
+  await click('Сохранить весь граф');await page.locator('#editor-validation').waitFor();assert.match(await page.locator('#entity-errors').innerText(),/выберите роль.*выберите совместимую позицию/s);
+  await field('Роль согласующих').selectOption('technical_owner');await field('Этап общей схемы').selectOption('technical');await click('Сохранить весь граф');await notice('Сохранено');
+  assert.equal(await page.locator('[data-field="task-role:0"]').getAttribute('aria-invalid'),'false');
+  await click('Ресурсы');await click('Добавить');assert.equal(await field('Категория').inputValue(),'');await click('Сохранить весь граф');await page.locator('#editor-validation').waitFor();assert.equal(await field('Категория').getAttribute('aria-invalid'),'true');
+  await field('Категория').selectOption('database');await click('Сохранить весь граф');await notice('Сохранено');
+  const currentAddress=page.url(),savedName=await page.getByRole('textbox',{name:'Название',exact:true}).inputValue();
+  await page.getByRole('textbox',{name:'Название',exact:true}).fill('Локальный ввод для отмены перехода');
+  page.off('dialog',acceptDialog);let canceled=false;const cancelDialog=dialog=>{canceled=true;return dialog.dismiss();};page.on('dialog',cancelDialog);
+  await page.evaluate(()=>location.hash='#/catalog/resources/billing?draft=workspace-original');
+  await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('workspace-draft'));
+  await page.waitForFunction(address=>location.href===address,currentAddress);assert.ok(canceled);assert.equal(await page.getByRole('textbox',{name:'Название',exact:true}).inputValue(),'Локальный ввод для отмены перехода');
+  page.off('dialog',cancelDialog);page.on('dialog',acceptDialog);await page.getByRole('textbox',{name:'Название',exact:true}).fill(savedName);await click('Сохранить весь граф');await notice('Сохранено');
+  console.log('PASS people/group context, required explicit references, local errors, searchable selects and focus preservation');
+  await page.setViewportSize({width:720,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  if(process.env.UI_EVIDENCE_DIR){await chooseResource('pg143');await page.screenshot({path:process.env.UI_EVIDENCE_DIR+'/resource-workspace.png',fullPage:true});await click('Люди');await page.screenshot({path:process.env.UI_EVIDENCE_DIR+'/people-workspace.png',fullPage:true});}
+  const copy=await browser.newPage();await copy.goto(permalink);await copy.locator('[data-entity-id="pg143"]').waitFor();await copy.close();
+  await page.goto(base+'/#/catalog/resources/missing?draft='+draft.id);await page.getByText('Объект по этому адресу не найден в открытом черновике.',{exact:false}).waitFor();assert.equal(await page.locator('[data-entity-form]').count(),0);
+  assert.deepEqual(errors,[]);console.log('PASS narrow screen, shared address, missing object fallback; no browser runtime errors');
+}catch(error){console.error(await page.locator('body').innerText().catch(()=>'<unavailable>'));throw error;}
+finally{await browser.close();}

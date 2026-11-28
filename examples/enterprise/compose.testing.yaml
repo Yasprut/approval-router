@@ -1,0 +1,14 @@
+# Apply together with compose.yaml and examples/enterprise/compose.yaml.
+# The router binary and accounts are created locally; volumes and old data stay.
+services:
+  router:
+    image: alpine:3.23
+    build: !reset null
+    user: "65532:65532"
+    entrypoint: ["/usr/local/bin/routerd"]
+    environment:
+      ADMIN_ACCOUNTS_FILE: /etc/router/testing-accounts/accounts.json
+    volumes:
+      - ./var/enterprise-testing/bin/routerd:/usr/local/bin/routerd:ro
+      - ./var/enterprise-testing/accounts:/etc/router/testing-accounts:ro
+      - ./examples/enterprise/checks-testing.json:/etc/router/checks.json:ro

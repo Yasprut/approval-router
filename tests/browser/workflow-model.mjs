@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {workflowState,quickRequests} from '../../internal/adminhttp/ui/workflow-model.js';
+const draft={id:'d',revision:3},prepared={version_id:'v',source:{draft_id:'d',draft_revision:3}},preview={candidate_version_id:'v',passed:true};
+assert.equal(workflowState({draft,dirty:true,prepared,preview}).step,0);
+assert.equal(workflowState({draft,prepared}).step,2);
+assert.equal(workflowState({draft,prepared,preview}).stale,true);
+assert.equal(workflowState({draft,prepared,preview,previewFreshness:{stale_reasons:[]}}).step,3);
+assert.equal(workflowState({draft,prepared,preview:{...preview,published_at:'today'}}).step,4);
+assert.equal(workflowState({draft:{...draft,revision:4},prepared,preview}).step,1);
+const samples=quickRequests({policies:[{conditions:[{kind:'duration_lte',value:30},{kind:'purpose_in',value:['audit','support']}]}]});
+for(const n of ['29','30','31'])assert(samples.some(s=>s.duration_days===n));
+assert(samples.some(s=>s.purpose==='audit'));assert(samples.some(s=>s.purpose==='support'));
+console.log('PASS workflow revision, freshness, publication and boundary requests');

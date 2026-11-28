@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {insertSharedPosition,potentialLayouts,positionReferences} from '../../internal/adminhttp/ui/scheme-model.js';
+const graph={layouts:[{id:'common',positions:[{id:'tech',kind:'parallel'},{id:'control',kind:'parallel'}]},{id:'production',positions:[{id:'tech',kind:'parallel'},{id:'systems',kind:'reverse_uses_sequence'},{id:'control',kind:'parallel'}]}],policies:[{id:'general',tasks:[{position:'tech'}]},{id:'private',tasks:[{position:'control'}]}]};
+assert.deepEqual(positionReferences(graph,'control').layouts.map(l=>l.id),['common','production']);
+const before=structuredClone(graph);
+assert.throws(()=>insertSharedPosition(graph,['common','production'],{id:'new',kind:'parallel'},'systems'),/Не во всех/);
+assert.deepEqual(graph,before,'a failed shared edit must be atomic');
+insertSharedPosition(graph,['common','production'],{id:'new',kind:'parallel',name:'Бизнес-проверка'},'tech');
+assert.deepEqual(graph.layouts[0].positions.map(p=>p.id),['tech','new','control']);
+assert.deepEqual(graph.layouts[1].positions.map(p=>p.id),['tech','new','systems','control']);
+assert.deepEqual(potentialLayouts(graph,null,'general'),[],'unresearched variants are not recommendations');
+assert.deepEqual(potentialLayouts(graph,{complete:false,pairs:[{policy_ids:['general'],layout_ids:['production']}]},'general').map(l=>l.id),['production'],'witnessed variants remain available in incomplete research');
+assert.deepEqual(potentialLayouts(graph,{complete:true,pairs:[{policy_ids:['general'],layout_ids:['production']}],invalid_conditions:{}},'general').map(l=>l.id),['production']);
+console.log('PASS shared positions compose different layouts; invalid edit is atomic; incomplete research preserves variants');

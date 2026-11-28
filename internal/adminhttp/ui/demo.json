@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "policy_semantics_version": 1,
+  "categories": [
+    {"id":"database","name":"База данных","access_types":[{"id":"modify","name":"Изменение"}],"attributes":[{"id":"criticality","name":"Критичность","kind":"string"}]},
+    {"id":"dataset","name":"Финансовые данные","access_types":[{"id":"export","name":"Экспорт"}],"attributes":[]},
+    {"id":"equipment","name":"Складское оборудование","access_types":[{"id":"operate","name":"Управление"}],"attributes":[]}
+  ],
+  "resources": [
+    {"id":"pg143","name":"PostgreSQL 143","category_id":"database","requestable":true,"attributes":{"criticality":"high"}},
+    {"id":"billing","name":"Финансовая система","category_id":"database","requestable":false},
+    {"id":"payments","name":"Платёжные данные","category_id":"dataset","requestable":true},
+    {"id":"forklift","name":"Погрузчик","category_id":"equipment","requestable":true}
+  ],
+  "people": [
+    {"id":"requester","name":"Заявитель"},{"id":"anna","name":"Анна"},
+    {"id":"boris","name":"Борис"},{"id":"x","name":"Заместитель"},
+    {"id":"security","name":"Безопасность"},{"id":"billing-owner","name":"Владелец системы"},
+    {"id":"finance-owner","name":"Владелец данных"},{"id":"warehouse-owner","name":"Ответственный за склад"},
+    {"id":"safety","name":"Охрана труда"}
+  ],
+  "groups": [{"id":"db-owners","name":"Владельцы базы"}],
+  "roles": [
+    {"id":"technical_owner","name":"Технический владелец"},
+    {"id":"system_owner","name":"Владелец системы"},
+    {"id":"security","name":"Безопасность"},
+    {"id":"finance_owner","name":"Владелец финансовых данных"},
+    {"id":"equipment_owner","name":"Ответственный за оборудование"},
+    {"id":"safety","name":"Охрана труда"}
+  ],
+  "memberships": [{"id":"m1","group_id":"db-owners","person_id":"anna"},{"id":"m2","group_id":"db-owners","person_id":"boris"}],
+  "assignments": [
+    {"id":"a1","resource_id":"pg143","role_id":"technical_owner","subject_kind":"group","subject_id":"db-owners"},
+    {"id":"a2","resource_id":"pg143","role_id":"security","subject_kind":"person","subject_id":"security"},
+    {"id":"a3","resource_id":"billing","role_id":"system_owner","subject_kind":"person","subject_id":"billing-owner"},
+    {"id":"a4","resource_id":"payments","role_id":"finance_owner","subject_kind":"person","subject_id":"finance-owner"},
+    {"id":"a5","resource_id":"forklift","role_id":"equipment_owner","subject_kind":"person","subject_id":"warehouse-owner"},
+    {"id":"a6","resource_id":"forklift","role_id":"safety","subject_kind":"person","subject_id":"safety"}
+  ],
+  "uses": [{"id":"u1","consumer_id":"billing","provider_id":"pg143","order":1}],
+  "replacements": [{"id":"r1","person_id":"anna","replacement_person_id":"x","kind":"delegate"}],
+  "replacement_templates": [{"id":"deputies","name":"Заместители","kinds":["delegate","manager"]}],
+  "layouts": [
+    {"id":"it","name":"ИТ","conditions":[{"kind":"category_eq","value":"database"}],"positions":[{"id":"technical","kind":"parallel"},{"id":"using","kind":"reverse_uses_sequence"},{"id":"security","kind":"parallel"}]},
+    {"id":"finance","name":"Финансы","conditions":[{"kind":"category_eq","value":"dataset"}],"positions":[{"id":"finance_owner","kind":"parallel"}]},
+    {"id":"warehouse","name":"Склад","conditions":[{"kind":"category_eq","value":"equipment"}],"positions":[{"id":"equipment_owner","kind":"parallel"},{"id":"safety","kind":"parallel"}]}
+  ],
+  "policies": [
+    {"id":"it_owner","name":"Технический владелец","conditions":[{"kind":"category_eq","value":"database"},{"kind":"access_eq","value":"modify"}],"tasks":[{"id":"it-owner","position":"technical","source":"target","role_id":"technical_owner","mode":"any_one","replacement_template_id":"deputies"}]},
+    {"id":"it_critical","name":"Критичная база","conditions":[{"kind":"category_eq","value":"database"},{"kind":"resource_attr_eq","attribute":"criticality","value":"high"},{"kind":"access_eq","value":"modify"}],"tasks":[{"id":"it-system","position":"using","source":"reverse_uses","role_id":"system_owner","mode":"any_one"},{"id":"it-security","position":"security","source":"target","role_id":"security","mode":"any_one"}]},
+    {"id":"finance_owner","name":"Владелец данных","conditions":[{"kind":"category_eq","value":"dataset"},{"kind":"access_eq","value":"export"}],"tasks":[{"id":"finance-owner","position":"finance_owner","source":"target","role_id":"finance_owner","mode":"all"}]},
+    {"id":"warehouse_owner","name":"Ответственный за оборудование","conditions":[{"kind":"category_eq","value":"equipment"},{"kind":"access_eq","value":"operate"}],"tasks":[{"id":"warehouse-owner","position":"equipment_owner","source":"target","role_id":"equipment_owner","mode":"any_one"},{"id":"warehouse-safety","position":"safety","source":"target","role_id":"safety","mode":"any_one"}]}
+  ]
+}

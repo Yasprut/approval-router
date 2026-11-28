@@ -1,0 +1,220 @@
+import {navigate} from './navigation.mjs';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+// Publishes only fixtures in a fresh, independently named Compose project.
+if (process.env.SMOKE_ISOLATED !== '1') throw new Error('Use an isolated Compose project with SMOKE_ISOLATED=1');
+const base = process.env.UI_BASE_URL || 'http://router:8081';
+const browser = await chromium.launch({headless:true});
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+const acceptDialog = dialog => dialog.accept();
+page.on('dialog', acceptDialog);
+const click = async label => {if(!await navigate(page,label))await page.getByRole('button',{name:label,exact:true}).click();};
+const api = async (path, method='GET', data) => {
+  const response = await page.request.fetch(base+path, {method,data});
+  assert.ok(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`);
+  return response.json();
+};
+const notice = text => page.locator('#notice').filter({hasText:text}).waitFor();
+const fill = (label, value) => page.getByRole('textbox', {name:label,exact:true}).fill(value);
+const choose = (label, value) => page.getByRole('combobox', {name:label,exact:true}).selectOption(value);
+const confirm = label => page.getByRole('dialog').getByRole('button', {name:label,exact:true}).click();
+const calculatePattern = '**/admin/versions/*/calculate';
+const submitted = [];
+page.on('request', request => {
+  if (request.url().endsWith('/calculate') && request.method()==='POST') submitted.push(request.postDataJSON());
+});
+const calculate = async () => {
+  await click('Рассчитать');
+  await page.getByRole('heading', {name:'Рассчитанный маршрут',exact:true}).waitFor();
+};
+const stale = async () => {
+  await page.locator('#test-feedback').getByText('Предыдущий результат · не относится к текущей проверке', {exact:true}).waitFor();
+  assert.equal(await page.locator('#test-feedback').getByText('Готовый маршрут', {exact:true}).isVisible(), false);
+};
+
+try {
+  await page.goto(base);
+  assert.equal((await api('/admin/active')).active, null);
+  const graph = await api('/demo.json');
+  // Check that the initial selection skips a disabled first access type.
+  graph.categories[0].access_types.unshift({id:'read-disabled',name:'Недоступное чтение'});
+  graph.categories[0].access_types.push({id:'read',name:'Чтение'});
+  graph.resources[0].disabled_access_type_ids = ['read-disabled'];
+  const draft = await api('/admin/drafts', 'POST', {id:'state-fixture',graph});
+  const version = await api('/admin/prepare', 'POST', {version_id:'state-version',draft_id:draft.id,expected_revision:1});
+  const preview = await api('/admin/previews', 'POST', {candidate_version_id:version.version_id});
+  assert.equal(preview.passed,true);
+  await api('/admin/publish', 'POST', {review_id:preview.id,approved_result_sha256:preview.result_sha256});
+  await page.reload();
+  await click('Посмотреть опубликованный граф');
+  assert.match(await page.locator('#status').innerText(), /Опубликованная версия state-version/);
+  await click('Черновики');
+  await click('Создать из активной версии');
+  await page.getByRole('heading', {name:'Категории',exact:true,level:1}).waitFor();
+  await click('Ресурсы');
+  await page.locator('.list').getByRole('button', {name:/^PostgreSQL 143/}).click();
+  await fill('Название','PostgreSQL — черновик');
+  await click('Граф связей');
+  assert.match(await page.locator('#status').innerText(), /Черновик.*не сохранено/);
+  assert.match(await page.getByRole('group', {name:'Граф ресурсов и связей',exact:true}).textContent(), /PostgreSQL — черновик/);
+  assert.equal((await api('/admin/active/graph')).active.graph.resources[0].name,'PostgreSQL 143');
+  await click('Ресурсы');
+  await click('Сохранить весь граф');
+  await notice('Сохранено');
+  await click('Проверка и публикация');
+  await click('Подготовить сохранённую ревизию');
+  await page.getByRole('heading', {name:'2. Произвольная проверочная заявка'}).waitFor();
+  assert.equal(await page.getByRole('combobox', {name:'Вид доступа',exact:true}).inputValue(),'modify');
+  await calculate();
+  assert.equal(Object.hasOwn(submitted.at(-1),'duration_days'),false);
+  assert.match(await page.locator('#test-feedback').innerText(),/Срок: не указан/);
+
+  for (const invalid of ['0','-1','abc','1.5','4294967296']) {
+    const count = submitted.length;
+    await fill('Срок, дней (пусто — не указан)',invalid);
+    assert.equal(await page.locator('#notice').innerText(),'');
+    await stale();
+    await click('Рассчитать');
+    await page.locator('#test-feedback').getByText('Проверьте отмеченные поля. Заявка не отправлена.', {exact:true}).waitFor();
+    assert.equal(submitted.length,count);
+    assert.equal(await page.locator('[data-test-field="duration_days"]').inputValue(),invalid);
+    assert.equal(await page.locator('[data-test-field="duration_days"]').getAttribute('aria-invalid'),'true');
+  }
+  await fill('Срок, дней (пусто — не указан)','42');
+  await calculate();
+  assert.equal(submitted.at(-1).duration_days,42);
+  assert.match(await page.locator('#test-feedback').innerText(),/Срок: 42 дней/);
+  await choose('Получатель доступа','anna');await stale();await calculate();
+  await choose('Ресурс','payments');await stale();await calculate();
+  await choose('Ресурс','pg143');await calculate();
+  await choose('Вид доступа','read');await stale();await calculate();
+  await choose('Вид доступа','modify');await calculate();
+  await fill('Код цели (если указан)','maintenance');await stale();await calculate();
+
+  await page.route(calculatePattern, route=>route.fulfill({status:500,json:{error:'Контролируемая ошибка расчёта'}}));
+  await click('Рассчитать');
+  await page.locator('#test-feedback').getByText('Расчёт не выполнен:', {exact:false}).waitFor();
+  await stale();
+  await page.unroute(calculatePattern);
+  let release;
+  const gate = new Promise(resolve=>{release=resolve;});
+  let fetched;
+  const intercepted = new Promise(resolve=>{fetched=resolve;});
+  await page.route(calculatePattern, async route=>{
+    const response = await route.fetch();fetched();await gate;await route.fulfill({response});
+  });
+  await click('Рассчитать');await intercepted;
+  await fill('Код цели (если указан)','changed-while-pending');
+  release();
+  await page.getByRole('button', {name:'Рассчитать',exact:true}).waitFor();
+  await stale();
+  assert.match(await page.locator('#test-feedback').innerText(), /код цели: maintenance/);
+  await page.unroute(calculatePattern);
+  await calculate();
+  assert.equal(submitted.at(-1).purpose,'changed-while-pending');
+  await fill('Срок, дней (пусто — не указан)','');await calculate();
+  assert.equal(Object.hasOwn(submitted.at(-1),'duration_days'),false);
+  await click('Создать новый предпросмотр');
+  await page.getByRole('heading', {name:'4. Сохранённый предпросмотр'}).waitFor();
+  await click('Подготовить сохранённую ревизию');
+  await notice('Подготовлена версия из ревизии');
+  assert.equal(await page.getByRole('heading', {name:'4. Сохранённый предпросмотр'}).count(),0);
+  assert.match(await page.locator('#test-feedback').innerText(),/требуется новый расчёт/i);
+  assert.equal(await page.locator('[data-test-field=purpose]').inputValue(),'changed-while-pending');
+  await click('Черновики');await click('Создать из активной версии');
+  await page.getByRole('heading', {name:'Категории',exact:true,level:1}).waitFor();
+  await click('Проверка и публикация');
+  assert.equal(await page.locator('#test-feedback').count(),0);
+  await click('Подготовить сохранённую ревизию');
+  await page.getByRole('heading', {name:'2. Произвольная проверочная заявка'}).waitFor();
+  assert.equal(await page.locator('#test-feedback').innerText(),'');
+  assert.equal(await page.locator('[data-test-field="purpose"]').inputValue(),'');
+  console.log('PASS graph source, request validation, stale/error/late results, prepared-version switch');
+
+  await click('Отсутствия');
+  await page.getByRole('heading', {name:/Подтверждённые периоды/}).waitFor();
+  await choose('Человек','anna');
+  await fill('Первый день отсутствия','2026-10-10');
+  await fill('Последний день отсутствия','2026-10-12');
+  await click('Сохранить черновик');await notice('Черновик отсутствия сохранён');
+  const absence = (await api('/admin/absence-drafts')).drafts[0];
+  await choose('Человек','boris');
+  await fill('Первый день отсутствия','2026-10-15');
+  await fill('Последний день отсутствия','2026-10-17');
+  assert.equal(await page.getByRole('button', {name:'Отдельно подтвердить',exact:true}).isDisabled(),true);
+  assert.match(await page.locator('#absence-return-date').innerText(),/2026-10-18/);
+  assert.equal((await api('/admin/absences')).availability_revision,0);
+  await click('Граф связей');await click('Отсутствия');
+  await page.locator('#absence-editor').waitFor();
+  assert.equal(await page.getByRole('combobox', {name:'Человек',exact:true}).inputValue(),'boris');
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-10-17');
+  await click('Новый период');await confirm('Отмена');
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-10-17');
+  await click('Новый период');await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-10-17');
+  await click('Сохранить черновик');await notice('Черновик отсутствия сохранён');
+  await click('Отдельно подтвердить');
+  const dialog = await page.getByRole('dialog').innerText();
+  assert.match(dialog,/Борис/);assert.match(dialog,/2026-10-15 — 2026-10-17/);assert.match(dialog,/ревизия: 2/);
+  await confirm('Подтвердить период');await notice('Период подтверждён');
+  const periods = await api('/admin/absences');
+  assert.equal(periods.availability_revision,1);
+  assert.equal(periods.periods[0].person_id,'boris');assert.equal(periods.periods[0].ends_on,'2026-10-17');
+
+  await choose('Человек','anna');
+  await fill('Первый день отсутствия','2026-11-10');await fill('Последний день отсутствия','2026-11-12');
+  await click('Сохранить черновик');await notice('Черновик отсутствия сохранён');
+  const concurrent = (await api('/admin/absence-drafts')).drafts.find(x=>x.id!==absence.id);
+  await api('/admin/absence-drafts/'+concurrent.id,'PUT', {expected_revision:1,person_id:'anna',starts_on:'2026-11-20',ends_on:'2026-11-22'});
+  await click('Отдельно подтвердить');await confirm('Подтвердить период');
+  await page.locator('#absence-error').filter({hasText:'изменён в другом окне'}).waitFor();
+  assert.equal((await api('/admin/absences')).availability_revision,1);
+  await fill('Последний день отсутствия','2026-11-13');
+  // Unsaved absence fields have their own unload protection, without graph edits.
+  page.removeListener('dialog',acceptDialog);
+  let unloadPrompt = false;
+  page.once('dialog', async dialog=>{
+    assert.equal(dialog.type(),'beforeunload');unloadPrompt=true;await dialog.dismiss();
+  });
+  await page.reload({timeout:5000}).catch(()=>{});
+  assert.equal(unloadPrompt,true);
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-11-13');
+  page.on('dialog',acceptDialog);
+  await page.getByRole('button', {name:'Открыть',exact:true}).first().click();
+  await confirm('Отмена');
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-11-13');
+  await page.getByRole('button', {name:'Открыть',exact:true}).first().click();await confirm('Отбросить правки');
+  await page.waitForFunction(()=>[...document.querySelectorAll('#absence-editor input')].some(input=>input.value==='2026-11-22'));
+  assert.equal(await page.getByRole('textbox', {name:'Последний день отсутствия'}).inputValue(),'2026-11-22');
+  console.log('PASS absence dirty state, navigation/cancel/Escape, exact saved confirmation, concurrent revision');
+
+  await click('Ресурсы');await page.locator('.list').getByRole('button', {name:/^PostgreSQL 143/}).click();
+  await fill('Название','Мой PostgreSQL');
+  const draftID = (await page.locator('#status').innerText()).match(/Черновик (\S+)/)[1];
+  const fresh = await api('/admin/drafts/'+draftID);
+  fresh.graph.resources[0].name='Чужой PostgreSQL';
+  fresh.graph.people.push({id:'concurrent-person',name:'Добавлен в другом окне'});
+  await api('/admin/drafts/'+draftID,'PUT',{expected_revision:fresh.revision,graph:fresh.graph});
+  await click('Сохранить весь граф');await notice('Конфликт ревизии');
+  await click('Заменить серверный граф моим вариантом');
+  assert.match(await page.getByRole('dialog').innerText(),/Добавлен в другом окне.*будет удалено/);
+  assert.match(await page.getByRole('dialog').innerText(),/Чужой PostgreSQL.*будут заменены/);
+  await confirm('Отмена');
+  assert.equal(await page.locator('#draft-conflict').count(),1);
+  await click('Заменить серверный граф моим вариантом');await confirm('Использовать новую ревизию');
+  await notice('Сохранение ещё не выполнено');
+  assert.equal((await api('/admin/drafts/'+draftID)).graph.resources[0].name,'Чужой PostgreSQL');
+  await click('Сохранить весь граф');await notice('Сохранено');
+  const replaced = await api('/admin/drafts/'+draftID);
+  assert.equal(replaced.graph.resources[0].name,'Мой PostgreSQL');
+  assert.equal(replaced.graph.people.some(x=>x.id==='concurrent-person'),false);
+  assert.equal((await api('/admin/active')).active.version_id,'state-version');
+  assert.deepEqual(errors,[]);
+  console.log('PASS full overwrite consequence/cancel/separate-save flow; no browser runtime errors');
+} catch (error) {
+  console.error('Regression stopped at:\n'+await page.locator('body').innerText().catch(()=>'<unavailable>'));
+  throw error;
+} finally {await browser.close();}

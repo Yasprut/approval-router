@@ -1,0 +1,39 @@
+{
+  "spike": {
+    "layouts": [
+      {"id": "it_modify", "conditions": [{"kind": "category_eq", "value": "db_instance"}, {"kind": "access_eq", "value": "modify_data"}], "positions": ["technical_owner", "using_systems", "security"]},
+      {"id": "it_read", "conditions": [{"kind": "category_eq", "value": "db_instance"}, {"kind": "access_eq", "value": "read_data"}], "positions": ["technical_owner"]},
+      {"id": "finance_export", "conditions": [{"kind": "category_eq", "value": "dataset"}, {"kind": "access_eq", "value": "export"}], "positions": ["data_owner", "finance_control"]},
+      {"id": "warehouse_operate", "conditions": [{"kind": "category_eq", "value": "equipment"}, {"kind": "access_eq", "value": "operate"}], "positions": ["equipment_owner", "work_safety"]}
+    ],
+    "policies": [
+      {
+        "id": "it_owner", "conditions": [{"kind": "category_eq", "value": "db_instance"}, {"kind": "access_eq", "value": "modify_data"}],
+        "tasks": [{"position": "technical_owner", "source": "target", "role_id": "technical_owner", "mode": "any_one"}]
+      },
+      {
+        "id": "it_high_criticality", "conditions": [{"kind": "category_eq", "value": "db_instance"}, {"kind": "access_eq", "value": "modify_data"}, {"kind": "resource_attr_eq", "attribute": "criticality", "value": "high"}],
+        "tasks": [
+          {"position": "using_systems", "source": "reverse_uses", "role_id": "system_owner", "mode": "any_one"},
+          {"position": "security", "source": "target", "role_id": "security", "mode": "any_one"}
+        ]
+      },
+      {
+        "id": "finance_owner", "conditions": [{"kind": "category_eq", "value": "dataset"}, {"kind": "access_eq", "value": "export"}],
+        "tasks": [{"position": "data_owner", "source": "target", "role_id": "data_owner", "mode": "any_one"}]
+      },
+      {
+        "id": "finance_long_confidential_audit", "conditions": [{"kind": "category_eq", "value": "dataset"}, {"kind": "access_eq", "value": "export"}, {"kind": "resource_attr_eq", "attribute": "classification", "value": "confidential"}, {"kind": "duration_gt", "value": 30}, {"kind": "purpose_eq", "value": "audit"}],
+        "tasks": [{"position": "finance_control", "source": "target", "role_id": "finance_control", "mode": "all"}]
+      },
+      {
+        "id": "warehouse_owner", "conditions": [{"kind": "category_eq", "value": "equipment"}, {"kind": "access_eq", "value": "operate"}],
+        "tasks": [{"position": "equipment_owner", "source": "target", "role_id": "equipment_owner", "mode": "any_one"}]
+      },
+      {
+        "id": "warehouse_high_risk", "conditions": [{"kind": "category_eq", "value": "equipment"}, {"kind": "access_eq", "value": "operate"}, {"kind": "resource_attr_eq", "attribute": "risk_class", "value": "high"}],
+        "tasks": [{"position": "work_safety", "source": "target", "role_id": "work_safety", "mode": "any_one"}]
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+# Combine with compose.yaml and compose.cabinet.yaml in a fresh test project.
+services:
+  router:
+    ports: !override []
+    volumes:
+      - ./examples/enterprise/checks.json:/etc/router/checks.json:ro
+  browser-tests:
+    environment:
+      SMOKE_ISOLATED: "1"
+    volumes:
+      - ./examples/enterprise/catalog.json:/fixtures/catalog.json:ro
+    command: ["sh", "-c", "mkdir -p /evidence && exec node cabinet-publication-regression.mjs"]

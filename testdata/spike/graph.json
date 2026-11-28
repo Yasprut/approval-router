@@ -1,0 +1,89 @@
+{
+  "categories": [
+    {"id": "department", "name": "Подразделение"},
+    {"id": "resource_group", "name": "Группа ресурсов"},
+    {"id": "db_platform", "name": "Платформа СУБД"},
+    {"id": "db_instance", "name": "Экземпляр СУБД"},
+    {"id": "business_system", "name": "Бизнес-система"},
+    {"id": "dataset", "name": "Набор данных"},
+    {"id": "warehouse", "name": "Склад"},
+    {"id": "warehouse_zone", "name": "Зона склада"},
+    {"id": "equipment", "name": "Складское оборудование"}
+  ],
+  "resources": [
+    {"id": "it", "name": "ИТ", "category_id": "department"},
+    {"id": "databases", "name": "Базы данных", "category_id": "resource_group", "parent_id": "it"},
+    {"id": "postgresql", "name": "PostgreSQL", "category_id": "db_platform", "parent_id": "databases", "requestable": true},
+    {"id": "pg143", "name": "PostgreSQL 143", "category_id": "db_instance", "parent_id": "postgresql", "requestable": true, "attributes": {"criticality": "high"}},
+    {"id": "pg144", "name": "PostgreSQL 144", "category_id": "db_instance", "parent_id": "postgresql", "requestable": true},
+    {"id": "pg145", "name": "PostgreSQL 145", "category_id": "db_instance", "parent_id": "postgresql", "requestable": true},
+    {"id": "finance", "name": "Финансы", "category_id": "department"},
+    {"id": "finance_reports", "name": "Финансовые отчёты", "category_id": "business_system", "parent_id": "finance", "requestable": true},
+    {"id": "payment_registry", "name": "Реестр платежей", "category_id": "dataset", "parent_id": "finance_reports", "requestable": true, "attributes": {"classification": "confidential"}},
+    {"id": "logistics", "name": "Логистика", "category_id": "department"},
+    {"id": "warehouse_north", "name": "Склад Север", "category_id": "warehouse", "parent_id": "logistics", "requestable": true},
+    {"id": "zone_a", "name": "Зона A", "category_id": "warehouse_zone", "parent_id": "warehouse_north"},
+    {"id": "forklift7", "name": "Погрузчик 7", "category_id": "equipment", "parent_id": "zone_a", "requestable": true, "attributes": {"risk_class": "high"}},
+    {"id": "forklift8", "name": "Погрузчик 8", "category_id": "equipment", "parent_id": "zone_a", "requestable": true, "attributes": {"risk_class": "high"}},
+    {"id": "warehouse_stock", "name": "Складские остатки", "category_id": "business_system", "parent_id": "logistics", "requestable": true}
+  ],
+  "people": [
+    {"id": "requester", "name": "Заявитель"},
+    {"id": "anna", "name": "Анна"},
+    {"id": "boris", "name": "Борис"},
+    {"id": "maria", "name": "Мария"},
+    {"id": "oleg", "name": "Олег"},
+    {"id": "irina", "name": "Ирина"},
+    {"id": "elena", "name": "Елена"},
+    {"id": "svetlana", "name": "Светлана"},
+    {"id": "controller1", "name": "Контролёр 1"},
+    {"id": "controller2", "name": "Контролёр 2"},
+    {"id": "worker1", "name": "Сотрудник склада 1"},
+    {"id": "worker2", "name": "Сотрудник склада 2"},
+    {"id": "safety", "name": "Специалист по безопасности работ"},
+    {"id": "platform_owner", "name": "Владелец платформы"}
+  ],
+  "groups": [
+    {"id": "pg_operators", "name": "Операторы PostgreSQL"}
+  ],
+  "roles": [
+    {"id": "technical_owner", "name": "Технический владелец"},
+    {"id": "platform_owner", "name": "Владелец платформы"},
+    {"id": "system_owner", "name": "Владелец системы"},
+    {"id": "security", "name": "Безопасность"},
+    {"id": "data_owner", "name": "Владелец данных"},
+    {"id": "finance_control", "name": "Финансовый контроль"},
+    {"id": "equipment_owner", "name": "Ответственный за оборудование"},
+    {"id": "work_safety", "name": "Безопасность работ"},
+    {"id": "inventory_steward", "name": "Ответственный за учёт"}
+  ],
+  "memberships": [
+    {"id": "m_pg_anna", "group_id": "pg_operators", "person_id": "anna"},
+    {"id": "m_pg_boris", "group_id": "pg_operators", "person_id": "boris"}
+  ],
+  "assignments": [
+    {"id": "a_pg_anna", "resource_id": "pg143", "role_id": "technical_owner", "subject_kind": "person", "subject_id": "anna"},
+    {"id": "a_pg_group", "resource_id": "pg143", "role_id": "technical_owner", "subject_kind": "group", "subject_id": "pg_operators"},
+    {"id": "a_pg144_anna", "resource_id": "pg144", "role_id": "technical_owner", "subject_kind": "person", "subject_id": "anna"},
+    {"id": "a_platform", "resource_id": "postgresql", "role_id": "platform_owner", "subject_kind": "person", "subject_id": "platform_owner"},
+    {"id": "a_fin_system", "resource_id": "finance_reports", "role_id": "system_owner", "subject_kind": "person", "subject_id": "maria"},
+    {"id": "a_stock_system", "resource_id": "warehouse_stock", "role_id": "system_owner", "subject_kind": "person", "subject_id": "oleg"},
+    {"id": "a_pg_security", "resource_id": "pg143", "role_id": "security", "subject_kind": "person", "subject_id": "irina"},
+    {"id": "a_data_owner", "resource_id": "payment_registry", "role_id": "data_owner", "subject_kind": "person", "subject_id": "elena"},
+    {"id": "a_fin_control_1", "resource_id": "payment_registry", "role_id": "finance_control", "subject_kind": "person", "subject_id": "controller1"},
+    {"id": "a_fin_control_2", "resource_id": "payment_registry", "role_id": "finance_control", "subject_kind": "person", "subject_id": "controller2"},
+    {"id": "a_equipment_1", "resource_id": "forklift7", "role_id": "equipment_owner", "subject_kind": "person", "subject_id": "worker1"},
+    {"id": "a_equipment_2", "resource_id": "forklift7", "role_id": "equipment_owner", "subject_kind": "person", "subject_id": "worker2"},
+    {"id": "a_work_safety", "resource_id": "forklift7", "role_id": "work_safety", "subject_kind": "person", "subject_id": "safety"},
+    {"id": "a_forklift8_owner", "resource_id": "forklift8", "role_id": "equipment_owner", "subject_kind": "person", "subject_id": "worker1"},
+    {"id": "a_forklift8_safety", "resource_id": "forklift8", "role_id": "work_safety", "subject_kind": "person", "subject_id": "worker1"},
+    {"id": "a_inventory", "resource_id": "warehouse_stock", "role_id": "inventory_steward", "subject_kind": "person", "subject_id": "worker1"}
+  ],
+  "uses": [
+    {"id": "u_fin_pg", "consumer_id": "finance_reports", "provider_id": "pg143", "order": 1},
+    {"id": "u_stock_pg", "consumer_id": "warehouse_stock", "provider_id": "pg143", "order": 2}
+  ],
+  "replacements": [
+    {"id": "r_elena_svetlana", "person_id": "elena", "replacement_person_id": "svetlana", "kind": "personal_delegate"}
+  ]
+}

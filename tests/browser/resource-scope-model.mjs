@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {scopeMembers,scopeReason,scopeIssues,selectScopeDescendants} from '../../internal/adminhttp/ui/resource-scope.js';
+import {resourceChoices,conditionFingerprint} from '../../internal/adminhttp/ui/policy-context.js';
+const graph={resources:[{id:'db',name:'DB'},{id:'redis',name:'Redis',parent_id:'db'},{id:'pg',name:'PG',parent_id:'db'},{id:'r1',name:'Redis 1',parent_id:'redis'},{id:'p1',name:'PG 1',parent_id:'pg'},{id:'warehouse',name:'Warehouse'}]};
+const ids=scope=>scopeMembers(graph,scope).map(r=>r.id);
+const subtree={root_id:'db',mode:'subtree',include_root:false,excluded_resource_ids:['redis']};
+assert.deepEqual(ids(subtree),['pg','r1','p1'],'excluding a node retains children');
+subtree.excluded_subtree_ids=['pg'];assert.deepEqual(ids(subtree),['r1']);assert.equal(scopeReason(graph,subtree,'warehouse'),'outside_root');
+const selected={root_id:'db',mode:'selected',include_root:false,selected_resource_ids:['r1','p1']};
+assert.deepEqual(scopeIssues(graph,selected),{});assert.deepEqual(ids(selected),['r1','p1']);
+graph.resources.push({id:'r2',name:'Redis 2',parent_id:'redis'});assert.deepEqual(ids(selected),['r1','p1']);assert.deepEqual(ids(subtree),['r1','r2']);
+selected.selected_resource_ids=[];assert.deepEqual(ids(selected),[]);selectScopeDescendants(graph,selected,'redis');assert.deepEqual(ids(selected),['r1','r2']);assert(!selected.selected_resource_ids.includes('redis'));
+selectScopeDescendants(graph,selected,'warehouse');assert.deepEqual(ids(selected),['r1','r2']);
+selected.selected_resource_ids.push('warehouse');assert.match(scopeIssues(graph,selected)['scope:selected_resource_ids'],/вне общего корня/);
+const before=conditionFingerprint({...graph,policies:[{id:'p',resource_scope:structuredClone(subtree)}]});subtree.include_root=true;assert.notEqual(before,conditionFingerprint({...graph,policies:[{id:'p',resource_scope:subtree}]}));
+assert(!resourceChoices(graph,{resource_scope:subtree}).some(r=>r.id==='warehouse'));
+console.log('PASS root inclusion, node/branch exclusions, sibling selections, fixed/dynamic growth, empty selection, boundary enforcement and scope freshness');

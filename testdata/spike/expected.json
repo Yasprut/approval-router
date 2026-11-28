@@ -1,0 +1,44 @@
+{
+  "role_candidates": [
+    {
+      "resource_id": "pg143", "role_id": "technical_owner",
+      "people": [
+        {"person_id": "anna", "paths": [["a_pg_anna"], ["a_pg_group", "m_pg_anna"]]},
+        {"person_id": "boris", "paths": [["a_pg_group", "m_pg_boris"]]}
+      ]
+    },
+    {"resource_id": "pg143", "role_id": "platform_owner", "people": []},
+    {"resource_id": "pg144", "role_id": "technical_owner", "people": [{"person_id": "anna", "paths": [["a_pg144_anna"]]}]},
+    {"resource_id": "pg145", "role_id": "technical_owner", "people": []},
+    {
+      "resource_id": "payment_registry", "role_id": "data_owner",
+      "people": [{"person_id": "elena", "paths": [["a_data_owner"]]}]
+    },
+    {
+      "resource_id": "payment_registry", "role_id": "finance_control",
+      "people": [
+        {"person_id": "controller1", "paths": [["a_fin_control_1"]]},
+        {"person_id": "controller2", "paths": [["a_fin_control_2"]]}
+      ]
+    },
+    {
+      "resource_id": "forklift7", "role_id": "equipment_owner",
+      "people": [
+        {"person_id": "worker1", "paths": [["a_equipment_1"]]},
+        {"person_id": "worker2", "paths": [["a_equipment_2"]]}
+      ]
+    },
+    {"resource_id": "forklift8", "role_id": "equipment_owner", "people": [{"person_id": "worker1", "paths": [["a_forklift8_owner"]]}]},
+    {"resource_id": "forklift8", "role_id": "work_safety", "people": [{"person_id": "worker1", "paths": [["a_forklift8_safety"]]}]},
+    {
+      "resource_id": "warehouse_stock", "role_id": "inventory_steward",
+      "people": [{"person_id": "worker1", "paths": [["a_inventory"]]}]
+    }
+  ],
+  "reverse_uses": [
+    {"provider_id": "pg143", "consumer_ids_in_catalog_order": ["finance_reports", "warehouse_stock"]}
+  ],
+  "replacements": [
+    {"person_id": "elena", "kind": "personal_delegate", "replacement_person_ids": ["svetlana"]}
+  ]
+}

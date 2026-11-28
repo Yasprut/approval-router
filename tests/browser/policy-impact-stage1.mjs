@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+if(process.env.SMOKE_ISOLATED!=='1')throw new Error('Fresh isolated project required');
+const base=process.env.UI_BASE_URL||'http://router:8081';
+const browser=await chromium.launch({headless:true}),page=await browser.newPage();
+const api=async(path,method='GET',data)=>{const response=await page.request.fetch(base+path,{method,data});assert.ok(response.ok(),await response.text());return response.json()};
+try {
+ await page.goto(base);
+ const graph=await api('/demo.json');
+ await api('/admin/drafts','POST',{id:'impact-base',graph});
+ await api('/admin/prepare','POST',{version_id:'impact-base',draft_id:'impact-base',expected_revision:1});
+ const first=await api('/admin/previews','POST',{candidate_version_id:'impact-base'});
+ assert.equal(first.cases[0].format_version,2);assert.equal(first.cases[0].difference.changes[0].kind,'initial');
+ await api('/admin/publish','POST',{review_id:first.id,approved_result_sha256:first.result_sha256});
+ graph.layouts[0].id='renamed-row';graph.people.find(x=>x.id==='boris').name='Борис новое имя';
+ await api('/admin/drafts','POST',{id:'impact-new',graph});
+ await api('/admin/prepare','POST',{version_id:'impact-new',draft_id:'impact-new',expected_revision:1});
+ const next=await api('/admin/previews','POST',{candidate_version_id:'impact-new'});
+ assert.equal(next.passed,true,'a changed route is not a publication prohibition');
+ assert.ok(next.cases[0].difference.changes.some(x=>x.kind==='layout'));
+ assert.ok(next.cases[0].difference.changes.some(x=>x.kind==='name'));
+ await page.goto(base+'/#/review?draft=impact-new&prepared=impact-new');
+ await page.getByRole('button',{name:'Создать новый предпросмотр',exact:true}).click();
+ await page.getByRole('heading',{name:'4. Сохранённый предпросмотр'}).waitFor();
+ await page.locator('.review-case').first().locator(':scope > summary').click();
+ assert.match(await page.locator('.review-case').first().locator('.diff').innerText(),/Ряд:.*Название:.*Борис/s);
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.getByRole('button',{name:'Я проверил результат · опубликовать именно этот предпросмотр',exact:true}).isEnabled());
+ console.log('PASS persisted server difference, same-stage row change, rename, explicit publication, mobile');
+} finally {await browser.close()}
