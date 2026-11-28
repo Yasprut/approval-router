@@ -38,6 +38,36 @@ const accept=async(page)=>{await click(page,'Принять и опублико�
 let admin,e1,e2;
 try{
  admin=await make('admin');e1=await make('editor1');e2=await make('editor2');
+ await click(admin,'Создать пустой черновик');
+ const categoryList=admin.getByRole('complementary',{name:'Категории',exact:true});
+ const resourceList=admin.getByRole('complementary',{name:'Ресурсы',exact:true});
+ const emptyList='Записей пока нет. Добавьте первую.';
+ await categoryList.getByText(emptyList,{exact:true}).waitFor();
+ const emptyDraftID=new URLSearchParams(new URL(admin.url()).hash.split('?')[1]).get('draft');
+ await click(admin,'Ресурсы');
+ await resourceList.getByText(emptyList,{exact:true}).waitFor();
+ await click(admin,'Справочники');
+ await categoryList.getByRole('button',{name:'Добавить',exact:true}).click();
+ await admin.locator('[data-entity-form=categories]').getByRole('textbox',{name:'Название',exact:true}).fill('Структурный узел');
+ await click(admin,'Ресурсы');
+ await resourceList.getByRole('button',{name:'Добавить',exact:true}).click();
+ const rootForm=admin.locator('[data-entity-form=resources]');
+ await rootForm.getByRole('textbox',{name:'Название',exact:true}).fill('Учебная компания');
+ await rootForm.locator('select[data-field=category_id]').selectOption({label:'Структурный узел'});
+ await saveDraft(admin,emptyDraftID);
+ const savedRoot=await api(admin,'/admin/drafts/'+emptyDraftID);
+ assert.equal(savedRoot.revision,2);
+ assert.equal(savedRoot.graph.categories.length,1);
+ assert.equal(savedRoot.graph.resources.length,1);
+ assert.equal(savedRoot.graph.resources[0].name,'Учебная компания');
+ assert.equal(savedRoot.graph.resources[0].category_id,savedRoot.graph.categories[0].id);
+ assert.ok(!savedRoot.graph.resources[0].parent_id);
+ assert.equal(savedRoot.graph.resources[0].requestable,false);
+ await admin.reload();
+ await resourceList.getByRole('button',{name:/Учебная компания/}).waitFor();
+ assert.deepEqual(errors,[]);
+ console.log('PASS empty draft renders both lists, saves the first category and root resource, and restores them after reload');
+
  const graph=JSON.parse(fs.readFileSync('/fixtures/catalog.json'));
  const anonymous=await browser.newContext();contexts.push(anonymous);assert.equal((await anonymous.request.post(base+'/admin/drafts',{data:{}})).status(),401);
  // Bootstrap only this isolated database through the same PR gates.

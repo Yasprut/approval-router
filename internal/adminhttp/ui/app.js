@@ -559,7 +559,9 @@ function renderEditor(root,key){
   function drawList(){
     list.replaceChildren();
     const research=choiceResearch.snapshot.result;
-    const contextual=research?.selection?.policy_id===item?.id?new Set(research.layouts.flatMap(l=>l.policies).filter(p=>p.status==='compatible').map(p=>p.policy_id)):new Set();
+    const contextual=key==='policies'&&item&&research?.selection?.policy_id===item.id
+      ?new Set(research.layouts.flatMap(l=>l.policies).filter(p=>p.status==='compatible').map(p=>p.policy_id))
+      :new Set();
     const matching=items.filter(record=>(key!=='policies'||((!state.policyLevel||state.policyLevel==='all'||(state.policyLevel==='protected')===!!record.protected)&&(state.onlyContextPolicies===false||record.id===item?.id||contextual.has(record.id))))&&matchesRecord(graph(),key,{...record,name:record.name||description(key,record)},input.value)&&(key!=='resources'||!state.categoryFilter||record.category_id===state.categoryFilter));
     count.textContent=`Найдено: ${matching.length} из ${items.length}`;
     const shown=new Set(matching.map(record=>record.id));

@@ -14,21 +14,26 @@ PostgreSQL хранит каталог, черновики, версии, обя
 
 Нужны Docker с Compose v2.24.4 или новее, Go 1.24 с последним патчем или новее и Bash. Выполняйте команды из корня репозитория. Для первого запуска используйте новое имя Compose-проекта и свободные локальные порты `18081` и `15051`.
 
-```bash
-mkdir -p var
-export ADMIN_ACCOUNTS_DIR="$(mktemp -d "$PWD/var/demo.XXXXXX")/accounts"
-mkdir -m 755 "$ADMIN_ACCOUNTS_DIR"
-read -rsp 'Пароль локального администратора (8–72 байта): ' demo_password
-echo
-printf '%s' "$demo_password" | go run ./cmd/cabinet-account \
-  -file "$ADMIN_ACCOUNTS_DIR/accounts.json" -id admin -name 'Администратор' -role admin
-unset demo_password
-# Контейнер читает хеш пароля через bind mount. Родительский каталог закрыт для других пользователей хоста.
-chmod 644 "$ADMIN_ACCOUNTS_DIR/accounts.json"
+Скопируйте блок целиком. Когда терминал попросит пароль, введите свой пароль длиной 8–72 байта и нажмите Enter. Символы при вводе скрыты.
 
-docker compose -p approval-router-demo -f compose.yaml -f compose.cabinet.yaml up --build -d --wait router
+```bash
+mkdir -p var &&
+demo_dir="$(mktemp -d "$PWD/var/demo.XXXXXX")" &&
+export ADMIN_ACCOUNTS_DIR="$demo_dir/accounts" &&
+mkdir -m 755 "$ADMIN_ACCOUNTS_DIR" &&
+(
+  read -rsp 'Придумайте пароль для admin (8–72 байта): ' demo_password </dev/tty &&
+  printf '\n' &&
+  printf '%s' "$demo_password" | go run ./cmd/cabinet-account \
+    -file "$ADMIN_ACCOUNTS_DIR/accounts.json" -id admin -name 'Администратор' -role admin
+) &&
+# Контейнер читает хеш пароля через bind mount. Родительский каталог закрыт для других пользователей хоста.
+chmod 644 "$ADMIN_ACCOUNTS_DIR/accounts.json" &&
+docker compose -p approval-router-demo -f compose.yaml -f compose.cabinet.yaml up --build -d --wait router &&
 curl -fsS http://127.0.0.1:18081/healthz
 ```
+
+При ошибке создания учётной записи цепочка останавливается. Если утилита отклонила длину пароля, проверьте диапазон и повторите блок.
 
 1. Откройте [кабинет](http://127.0.0.1:18081/) и войдите как `admin` с заданным паролем. В разделе **Конфигурации** выберите **Создать из демонстрационного примера**.
 2. Нажмите **Отправить черновик на рассмотрение**, укажите название и причину. В карточке PR нажмите **Подготовить и проверить PR**. В блоке **Итог обязательных проверок PR** должно быть `3/3`.
